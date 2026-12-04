@@ -67,6 +67,13 @@
             <div class="torrents-size-info">
               {{ formatTorrentSize(torrentsInfo['completed']) + ' / ' + formatTorrentSize(torrentsInfo['size']) }}
             </div>
+            <div v-if="hasStatistics(torrentsInfo)" class="torrent-statistics">
+              <span>做种者 {{ countText(torrentsInfo.connectedSeeds) }}/{{ countText(torrentsInfo.totalSeeds) }}</span>
+              <span>下载者 {{ countText(torrentsInfo.connectedPeers) }}/{{ countText(torrentsInfo.totalPeers) }}</span>
+              <span>↓ {{ speedText(torrentsInfo.downloadSpeed) }}</span>
+              <span>↑ {{ speedText(torrentsInfo.uploadSpeed) }}</span>
+              <span v-if="torrentsInfo.availability != null">可用性 {{ torrentsInfo.availability.toFixed(2) }}</span>
+            </div>
             <div class="flex torrents-footer">
               <div class="torrents-tags">
                 <el-tag v-for="tag in torrentsInfo['tagList']" type="info">
@@ -130,6 +137,11 @@ const currentSortLabel = computed(() => sortTypeList.find(item => item.value ===
 const isCompleted = item => {
   return item.state === 'stoppedUP'
 }
+
+const hasStatistics = item => [item.connectedSeeds, item.totalSeeds, item.connectedPeers,
+  item.totalPeers, item.downloadSpeed, item.uploadSpeed, item.availability].some(value => value != null)
+const countText = value => value == null ? '—' : value
+const speedText = value => value == null ? '—' : `${value === 0 ? '0 B' : formatSize(value)}/s`
 
 const formatTorrentSize = bytes => {
   const size = Number(bytes)
@@ -289,6 +301,14 @@ onUnmounted(pausePolling)
   font-size: 13px;
   line-height: 20px;
   font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+}
+
+.torrent-statistics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
   color: var(--el-text-color-regular);
 }
 
