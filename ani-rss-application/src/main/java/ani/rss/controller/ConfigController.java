@@ -8,6 +8,8 @@ import ani.rss.entity.ProxyTest;
 import ani.rss.entity.web.ContentType;
 import ani.rss.entity.web.Result;
 import ani.rss.service.ConfigService;
+import ani.rss.service.ConnectionDiagnostics;
+import java.util.List;
 import ani.rss.util.other.ConfigUtil;
 import cn.hutool.core.util.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +27,16 @@ public class ConfigController extends BaseController {
 
     @Resource
     private ConfigService configService;
+
+    @Resource
+    private ConnectionDiagnostics connectionDiagnostics;
+
+    @Auth
+    @Operation(summary = "本地连接异常")
+    @PostMapping("/connectionWarnings")
+    public Result<List<String>> connectionWarnings() {
+        return Result.success(connectionDiagnostics.localWarnings(ConfigUtil.CONFIG));
+    }
 
     @Auth
     @Operation(summary = "获取设置")
