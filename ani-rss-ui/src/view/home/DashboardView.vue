@@ -161,6 +161,7 @@
 </template>
 
 <script setup>
+import {stateLabel} from "@/js/torrentStatus.js";
 import {computed, onActivated, onDeactivated, onUnmounted, ref} from "vue";
 import {ArrowLeft, ArrowRight, CircleCheck, Download, List, Upload} from "@element-plus/icons-vue";
 import {formatDate, fromNow} from "@/js/format.js";
@@ -235,25 +236,7 @@ const getCompareTime = item => {
 const isDownloading = item => downloadingStates.includes(item.state)
 const isSeeding = item => seedingStates.includes(item.state)
 
-const stateLabel = state => {
-  const map = {
-    forcedDL: '强制下载',
-    downloading: '下载中',
-    forcedMetaDL: '获取元数据',
-    metaDL: '元数据',
-    stalledDL: '下载停滞',
-    queuedDL: '等待下载',
-    checkingDL: '检查下载',
-    allocating: '分配空间',
-    moving: '移动中',
-    forcedUP: '强制上传',
-    uploading: '上传中',
-    stalledUP: '做种中',
-    queuedUP: '等待做种',
-    checkingUP: '检查做种'
-  }
-  return map[state] || state || '未知'
-}
+
 
 const scrollToday = direction => {
   const track = todayTrack.value
