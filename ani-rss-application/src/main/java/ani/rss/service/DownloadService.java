@@ -230,9 +230,10 @@ public class DownloadService {
                 return;
             }
 
+            if (!download(ani, item, savePath, saveTorrent)) {
+                continue;
+            }
             sync = true;
-
-            download(ani, item, savePath, saveTorrent);
 
             if (master && !is5) {
                 currentDownloadCount++;
@@ -368,7 +369,7 @@ public class DownloadService {
      * @param savePath    保存位置
      * @param torrentFile 种子文件
      */
-    public void download(Ani ani, Item item, String savePath, File torrentFile) {
+    public boolean download(Ani ani, Item item, String savePath, File torrentFile) {
         ani = ObjectUtil.clone(ani);
 
         String name = item.getReName();
@@ -381,7 +382,7 @@ public class DownloadService {
 
         if (!torrentFile.exists()) {
             log.error("种子下载出现问题 {} {}", name, torrentFile);
-            return;
+            return false;
         }
         ThreadUtil.sleep(1000);
         savePath = FileUtils.getAbsolutePath(savePath);
@@ -396,7 +397,7 @@ public class DownloadService {
         for (int i = 1; i <= downloadRetry; i++) {
             try {
                 if (TorrentUtil.download(ani, item, savePath, torrentFile)) {
-                    return;
+                    return true;
                 }
             } catch (Exception e) {
                 String message = ExceptionUtils.getMessage(e);
@@ -412,6 +413,7 @@ public class DownloadService {
         NotificationUtil.send(CONFIG, ani,
                 StrFormatter.format("{} 添加失败，疑似为坏种", name),
                 NotificationStatusEnum.ERROR);
+        return false;
     }
 
     /**
