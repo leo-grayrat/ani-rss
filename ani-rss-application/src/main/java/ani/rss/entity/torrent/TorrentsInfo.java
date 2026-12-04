@@ -71,6 +71,15 @@ public class TorrentsInfo implements Serializable {
     @Schema(description = "进度")
     private Double progress;
 
+    /** 下载器提供的节点统计；null 表示未知或不支持。 */
+    private Integer connectedSeeds;
+    private Integer totalSeeds;
+    private Integer connectedPeers;
+    private Integer totalPeers;
+    private Long downloadSpeed;
+    private Long uploadSpeed;
+    private Double availability;
+
     /**
      * 大小
      */
