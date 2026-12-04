@@ -5,6 +5,7 @@ import ani.rss.download.qBittorrent;
 import ani.rss.enums.TorrentsStateEnum;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
+import com.google.gson.annotations.SerializedName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -24,10 +25,32 @@ public class qBittorrentTorrentsInfo extends TorrentsInfo implements Serializabl
     @Schema(description = "标签")
     private String tags;
 
+    @SerializedName("num_seeds")
+    private Integer numSeeds;
+    @SerializedName("num_complete")
+    private Integer numComplete;
+    @SerializedName("num_leechs")
+    private Integer numLeechs;
+    @SerializedName("num_incomplete")
+    private Integer numIncomplete;
+    @SerializedName("dlspeed")
+    private Long dlSpeed;
+    @SerializedName("upspeed")
+    private Long upSpeed;
+
     public TorrentsInfo toTorrentsInfo() {
         // 将标签转换为 List
         List<String> tagList = StrUtil.split(tags, ",", true, true);
         setTagList(tagList);
+        setConnectedSeeds(knownCount(numSeeds));
+        setTotalSeeds(knownCount(numComplete));
+        setConnectedPeers(knownCount(numLeechs));
+        setTotalPeers(knownCount(numIncomplete));
+        setDownloadSpeed(dlSpeed != null && dlSpeed >= 0 ? dlSpeed : null);
+        setUploadSpeed(upSpeed != null && upSpeed >= 0 ? upSpeed : null);
+        if (getAvailability() != null && getAvailability() < 0) {
+            setAvailability(null);
+        }
 
         // 获取文件列表
         setFilesSupplier(() ->
@@ -58,6 +81,10 @@ public class qBittorrentTorrentsInfo extends TorrentsInfo implements Serializabl
 
         setState(state);
         return this;
+    }
+
+    private static Integer knownCount(Integer value) {
+        return value != null && value >= 0 ? value : null;
     }
 
     @Data
