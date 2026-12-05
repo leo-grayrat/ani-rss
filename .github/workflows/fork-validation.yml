@@ -1,0 +1,28 @@
+name: Fork validation
+on:
+  push:
+    branches: ['explore/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'leo-grayrat/ani-rss'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Build and test Maven modules
+        run: mvn -B verify
+      - name: Frontend regression tests
+        working-directory: ani-rss-ui
+        run: |
+          if compgen -G 'test/*.test.js' > /dev/null; then
+            ./node/node --test test/*.test.js
+          fi
