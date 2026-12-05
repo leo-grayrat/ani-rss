@@ -51,6 +51,12 @@ public class Item implements Serializable {
     @Schema(description = "大小")
     private String formatSize;
 
+    /** Source-reported swarm counts; null means not provided. */
+    @Nullable
+    private Integer seeders;
+    @Nullable
+    private Integer leechers;
+
     /**
      * 大小
      */
