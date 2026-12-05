@@ -17,6 +17,7 @@ class EpisodeSuffixTest {
         assertEquals("49", episode("[雪飘工作室][Star☆Twinkle_Precure/スター☆トゥインクルプリキュア][49_END][720p][简体内嵌]"));
         assertEquals("19", episode("[FLsnow][Fate/Grand Order][19rev][720p][简体内嵌]"));
         assertEquals("12", episode("[Group] Anime [12END][1080P]"));
+        assertEquals("45", episode("[雪飘工作室][Healin'Good Precure/ヒーリングっど♥プリキュア][45_完][720p][简体内嵌]"));
         assertEquals("12", episode("[Group] Anime [12 Fin][1080P]"));
         assertEquals("12", episode("[Group] Anime 第12集 - End [1080P]"));
         assertEquals("01.5", episode("[Group] Anime [01.5v2][1080P]"));
