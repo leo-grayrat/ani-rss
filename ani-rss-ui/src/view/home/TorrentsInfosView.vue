@@ -75,7 +75,7 @@
               </div>
               <div>
                 <el-tag type="primary">
-                  {{ stateLabel(torrentsInfo.state) }}
+                  {{ torrentsInfo['state'] }}
                 </el-tag>
               </div>
             </div>
@@ -87,7 +87,7 @@
 </template>
 
 <script setup>
-import {isCompleted, stateLabel} from "@/js/torrentStatus.js";
+import {isCompleted} from "@/js/torrentStatus.js";
 import {computed, onActivated, onDeactivated, onUnmounted, ref} from "vue";
 import * as http from "@/js/http.js";
 import {ArrowDown, Check, Sort, SortDown, SortUp} from "@element-plus/icons-vue";
