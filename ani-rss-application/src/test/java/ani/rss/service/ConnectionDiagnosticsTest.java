@@ -22,6 +22,9 @@ class ConnectionDiagnosticsTest {
     void onlyInspectsExplicitLoopbackAddresses() {
         assertTrue(ConnectionDiagnostics.isLoopback("localhost"));
         assertTrue(ConnectionDiagnostics.isLoopback("127.0.0.1"));
+        assertTrue(ConnectionDiagnostics.isLoopback("127.0.0.2"));
+        assertTrue(ConnectionDiagnostics.isLoopback("127.10.20.30"));
+        assertTrue(ConnectionDiagnostics.isLoopback("0:0:0:0:0:0:0:1"));
         assertTrue(ConnectionDiagnostics.isLoopback("[::1]"));
         assertFalse(ConnectionDiagnostics.isLoopback("192.168.1.1"));
         assertFalse(ConnectionDiagnostics.isLoopback("localhost.example.org"));
