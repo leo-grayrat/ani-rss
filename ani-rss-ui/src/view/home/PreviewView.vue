@@ -98,6 +98,16 @@
             </template>
           </el-table-column>
           <el-table-column prop="formatSize" label="大小" width="120"/>
+          <el-table-column v-if="hasSwarmCounts" label="做种人数" min-width="100" prop="seeders">
+            <template #default="{row}">
+              <el-tooltip content="RSS 源站报告的人数，可能滞后；未知不等于零" placement="top">
+                <span>{{ row.seeders ?? '未知' }}</span>
+              </el-tooltip>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="hasSwarmCounts" label="下载人数" min-width="100" prop="leechers">
+            <template #default="{row}">{{ row.leechers ?? '未知' }}</template>
+          </el-table-column>
           <el-table-column label="种子" width="150">
             <template #default="{row}">
               <el-button bg size="small" text @click="copyTorrent(row.torrent)">复制</el-button>
@@ -168,6 +178,7 @@ let loadVersion = 0
 const activeFilter = computed(() =>
     filters.find(filter => filter.label === selectedFilter.value) ?? filters[0]
 )
+const hasSwarmCounts = computed(() => previewData.value.items.some(item => item.seeders != null || item.leechers != null))
 const visibleItems = computed(() => previewData.value.items.filter(activeFilter.value.predicate))
 const selectedDownloadedItems = computed(() => selectedItems.value.filter(item => item.hasDownloaded))
 const notDownloadEpisodes = computed(() => new Set(props.ani.notDownload ?? []))
