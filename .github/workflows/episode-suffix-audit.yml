@@ -1,0 +1,25 @@
+name: Episode suffix audit
+on:
+  push:
+    branches: ['explore/validate-episode-suffix']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'leo-grayrat/ani-rss'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: python3 scripts/audit-episode-titles.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: episode-suffix-audit
+          path: episode-audit-output/
