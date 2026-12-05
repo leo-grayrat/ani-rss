@@ -230,12 +230,10 @@ public class DownloadService {
                 return;
             }
 
-            if (!download(ani, item, savePath, saveTorrent)) {
-                continue;
-            }
-            sync = true;
+            boolean success = download(ani, item, savePath, saveTorrent);
+            sync |= success;
 
-            if (master && !is5) {
+            if (success && master && !is5) {
                 currentDownloadCount++;
             }
             count++;
