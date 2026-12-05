@@ -2,12 +2,16 @@ package ani.rss.service;
 
 import ani.rss.entity.Config;
 import org.springframework.stereotype.Service;
+import jakarta.annotation.PostConstruct;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +21,17 @@ import java.util.regex.Pattern;
 @Service
 public class ConnectionDiagnostics {
     private static final Pattern RANGE = Pattern.compile("^\\s*(\\d{1,5})\\s+(\\d{1,5})(?:\\s+\\*)?\\s*$");
+
+    private String ipv4Ranges = "";
+    private String ipv6Ranges = "";
+
+    @PostConstruct
+    void loadExcludedRanges() {
+        if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
+            ipv4Ranges = readExcludedRanges("ipv4");
+            ipv6Ranges = readExcludedRanges("ipv6");
+        }
+    }
 
     public List<String> localWarnings(Config config) {
         List<String> warnings = new ArrayList<>();
@@ -48,20 +63,22 @@ public class ConnectionDiagnostics {
             // A TCP failure alone does not prove Windows reserved the port.
         }
         String message = service + "（" + address + "）无法建立连接，请检查服务是否启动及监听端口。";
-        if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
-            boolean ipv6 = host.contains(":");
-            if (isExcluded(port, ipv6 ? "ipv6" : "ipv4")
-                    || ("localhost".equalsIgnoreCase(host) && isExcluded(port, "ipv6"))) {
-                message += " Windows 的 TCP 排除范围包含该端口，可检查服务启动日志或更换端口。";
-            }
+        boolean ipv6 = host.contains(":");
+        if (containsPort(ipv6 ? ipv6Ranges : ipv4Ranges, port)
+                || ("localhost".equalsIgnoreCase(host) && containsPort(ipv6Ranges, port))) {
+            message += " Windows 启动时读取的 TCP 排除范围包含该端口，可检查服务启动日志或更换端口。";
         }
         warnings.add(message);
     }
 
     static boolean isLoopback(String host) {
         if (host == null) return false;
-        return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)
-                || "::1".equals(host) || "[::1]".equals(host);
+        if ("localhost".equalsIgnoreCase(host)) return true;
+        try {
+            return InetAddress.ofLiteral(host).isLoopbackAddress();
+        } catch (IllegalArgumentException ignored) {
+            return false;
+        }
     }
 
     static boolean containsPort(String output, int port) {
@@ -70,20 +87,30 @@ public class ConnectionDiagnostics {
                         && port <= Integer.parseInt(matcher.group(2)));
     }
 
-    private boolean isExcluded(int port, String family) {
+    private String readExcludedRanges(String family) {
         Process process = null;
+        Path output = null;
         try {
+            output = Files.createTempFile("ani-rss-netsh-", ".txt");
             process = new ProcessBuilder("netsh", "interface", family, "show",
-                    "excludedportrange", "protocol=tcp").redirectErrorStream(true).start();
-            if (!process.waitFor(2, TimeUnit.SECONDS) || process.exitValue() != 0) return false;
-            return containsPort(new String(process.getInputStream().readAllBytes(), Charset.defaultCharset()), port);
+                    "excludedportrange", "protocol=tcp")
+                    .redirectErrorStream(true).redirectOutput(output.toFile()).start();
+            if (!process.waitFor(2, TimeUnit.SECONDS) || process.exitValue() != 0) return "";
+            return Files.readString(output, Charset.defaultCharset());
         } catch (IOException ignored) {
-            return false;
+            return "";
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
-            return false;
+            return "";
         } finally {
-            if (process != null) process.destroyForcibly();
+            if (process != null && process.isAlive()) process.destroyForcibly();
+            if (output != null) {
+                try {
+                    Files.deleteIfExists(output);
+                } catch (IOException ignored) {
+                    output.toFile().deleteOnExit();
+                }
+            }
         }
     }
 }
