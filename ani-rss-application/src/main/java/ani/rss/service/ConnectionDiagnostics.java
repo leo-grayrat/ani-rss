@@ -1,6 +1,7 @@
 package ani.rss.service;
 
 import ani.rss.entity.Config;
+import cn.hutool.system.SystemUtil;
 import org.springframework.stereotype.Service;
 import jakarta.annotation.PostConstruct;
 
@@ -14,7 +15,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -27,13 +27,19 @@ public class ConnectionDiagnostics {
 
     @PostConstruct
     void loadExcludedRanges() {
-        if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
+        if (SystemUtil.getOsInfo().isWindows()) {
             ipv4Ranges = readExcludedRanges("ipv4");
             ipv6Ranges = readExcludedRanges("ipv6");
         }
     }
 
-    public List<String> localWarnings(Config config) {
+    private List<String> cachedWarnings;
+    private long checkedAt;
+
+    public synchronized List<String> localWarnings(Config config) {
+        if (cachedWarnings != null && System.nanoTime() - checkedAt < TimeUnit.SECONDS.toNanos(30)) {
+            return cachedWarnings;
+        }
         List<String> warnings = new ArrayList<>();
         try {
             URI uri = URI.create(config.getDownloadToolHost());
@@ -48,7 +54,8 @@ public class ConnectionDiagnostics {
         if (Boolean.TRUE.equals(config.getProxy())) {
             check(warnings, "代理", config.getProxyHost(), config.getProxyPort());
         }
-        return warnings;
+        checkedAt = System.nanoTime();
+        return cachedWarnings = List.copyOf(warnings);
     }
 
     private void check(List<String> warnings, String service, String host, Integer port) {
