@@ -22,11 +22,17 @@ class EpisodeSuffixTest {
         assertEquals("12", episode("[Group] Anime 第12集 - End [1080P]"));
         assertEquals("01.5", episode("[Group] Anime [01.5v2][1080P]"));
         assertEquals("01", episode("[Group] Anime [01V3][1080P]"));
+        assertEquals("21", episode("[FLsnow][Fate/Grand Order -绝对魔兽战线巴比伦尼亚-][21 Fin][1080p][简繁外挂]"));
+        assertEquals("01", episode("[Group] Anime [01v2 End][1080P]"));
+        assertEquals("12", episode("[Group] Anime [12_End][1080P]"));
+        assertEquals("12", episode("[Group] Anime [12_rev][1080P]"));
+        assertEquals("01.5", episode("[Group] Anime [01.5_END][1080P]"));
     }
 
     @Test
     void doesNotRecognizeRangesOrUnrelatedTagsAsSingleEpisodes() {
         assertNull(episode("[Group] Anime [01-12 END][1080P]"));
+        assertNull(episode("[Group] Anime [06-07 END][1080P]"));
         assertNull(episode("[Group] Anime [06-07][1080P]"));
         assertNull(episode("[Group] Anime [2024Movie][1080P]"));
         assertNull(episode("[Group] Anime [12preview][1080P]"));
