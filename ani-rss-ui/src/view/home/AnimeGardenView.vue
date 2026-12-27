@@ -131,6 +131,7 @@ import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
 import {proxyImage} from "@/js/global.js";
 import {fromNow} from "@/js/format.js";
+import {filterAnimeGardenWeeks} from "@/js/animeGardenFilter.js";
 
 // 回填模式由编辑订阅和备用 RSS 场景显式启用，默认保持新增订阅流程。
 const props = defineProps({
@@ -150,14 +151,7 @@ let data = ref({
 })
 
 const keyword = ref('')
-const visibleWeeks = computed(() => {
-  const term = keyword.value.trim().toLowerCase()
-  if (!term) return data.value.items
-  const subjects = data.value.items.flatMap(week => week.subjects || []).filter(anime =>
-      [anime.name, ...(anime.keywords || []), ...(anime.search?.include || [])]
-          .some(value => String(value ?? '').toLowerCase().includes(term)))
-  return subjects.length ? [{weekLabel: '搜索结果', subjects}] : []
-})
+const visibleWeeks = computed(() => filterAnimeGardenWeeks(data.value.items, keyword.value))
 const onKeywordChange = () => {
   activeName.value = visibleWeeks.value[0]?.weekLabel || ''
 }
