@@ -44,6 +44,7 @@ class CollectionAsyncImportTest {
     private final List<String> startedHashes = new ArrayList<>();
     private final AtomicInteger filesCalls = new AtomicInteger(0);
     private volatile String filesJson = "[]";
+    private volatile java.util.function.IntFunction<String> filesProvider = null;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -61,6 +62,7 @@ class CollectionAsyncImportTest {
         startedHashes.clear();
         filesCalls.set(0);
         filesJson = "[]";
+        filesProvider = null;
 
         qbServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         qbServer.createContext("/api/v2/app/version", ex -> reply(ex, 200, "v5.0.0"));
@@ -69,8 +71,9 @@ class CollectionAsyncImportTest {
             reply(ex, 200, "Ok.");
         });
         qbServer.createContext("/api/v2/torrents/files", ex -> {
-            filesCalls.incrementAndGet();
-            reply(ex, 200, filesJson);
+            int call = filesCalls.incrementAndGet();
+            String body = filesProvider != null ? filesProvider.apply(call) : filesJson;
+            reply(ex, 200, body);
         });
         qbServer.createContext("/api/v2/torrents/renameFile", ex -> {
             Map<String, String> form = parseForm(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
@@ -194,8 +197,23 @@ class CollectionAsyncImportTest {
 
         new CollectionService().startCollection(info);
         assertEquals(1, addBodies.size());
+        assertTrue(addBodies.get(0).contains("name=\"stopCondition\"\r\n\r\nNone") || addBodies.get(0).contains("stopCondition=None"),
+                "torrent file should keep stopCondition=None");
+        assertTrue(addBodies.get(0).contains("name=\"paused\"\r\n\r\ntrue") || addBodies.get(0).contains("paused=true"),
+                "torrent file should start paused before rename");
+        assertTrue(addBodies.get(0).contains("name=\"category\"\r\n\r\nani-rss") || addBodies.get(0).contains("category=ani-rss"),
+                "torrent file should set category=ani-rss");
 
-        filesJson = batchFilesJson();
+        StringBuilder afterRename = new StringBuilder("[");
+        for (int i = 1; i <= 7; i++) {
+            if (i > 1) afterRename.append(",");
+            afterRename.append("{\"index\":").append(i - 1)
+                    .append(",\"name\":\"[ToonsHub] 魂环 S01E0").append(i).append(".mkv\",\"size\":500000000,\"priority\":1}");
+        }
+        afterRename.append("]");
+        String initialJson = batchFilesJson();
+        String finalJson = afterRename.toString();
+        filesProvider = call -> call == 1 ? initialJson : finalJson;
         qBittorrent qb = new qBittorrent(new DownloadService());
         // Extract hash from pending cache via preview metadata
         byte[] raw = Base64.getDecoder().decode(base64);
@@ -234,6 +252,9 @@ class CollectionAsyncImportTest {
         assertEquals(1, addBodies.size());
         assertTrue(addBodies.get(0).contains("urls=magnet"));
         assertTrue(addBodies.get(0).contains("stopped=false"), "magnet must start immediately to fetch metadata");
+        assertTrue(addBodies.get(0).contains("stopCondition=MetadataReceived"),
+                "magnet must stop once metadata arrives so extras/padding files do not download before rename");
+        assertTrue(addBodies.get(0).contains("category=ani-rss"), "magnet must set category=ani-rss");
 
         qBittorrent qb = new qBittorrent(new DownloadService());
         TorrentsInfo ti = new TorrentsInfo().setHash(hash).setName("[ToonsHub] 魂环 第1季").setState(TorrentsStateEnum.metaDL);
@@ -245,12 +266,71 @@ class CollectionAsyncImportTest {
         assertNotNull(CollectionService.getPendingAni(hash));
         assertTrue(renamed.isEmpty());
 
-        // Poll 3: metadata arrives -> renames all 7 episodes, excludes extras, starts task.
-        filesJson = batchFilesJson();
+        // Poll 3: metadata arrives, renameFile is sent, but qBittorrent's refreshed file list still lags on ep 7.
+        // MUST return false, NOT call start(), and NOT clear pending cache.
+        String initialBatch = batchFilesJson();
+        StringBuilder partialRenamed = new StringBuilder("[");
+        StringBuilder allRenamed = new StringBuilder("[");
+        for (int i = 1; i <= 7; i++) {
+            if (i > 1) {
+                partialRenamed.append(",");
+                allRenamed.append(",");
+            }
+            String nameP = i < 7 ? "[ToonsHub] 魂环 S01E0" + i + ".mkv"
+                    : "SpiritCircle/[ToonsHub] Spirit Circle - 07 [CR][1080P][MKV].mkv";
+            partialRenamed.append("{\"index\":").append(i - 1).append(",\"name\":\"").append(nameP).append("\",\"size\":500000000,\"priority\":1}");
+            allRenamed.append("{\"index\":").append(i - 1).append(",\"name\":\"[ToonsHub] 魂环 S01E0").append(i).append(".mkv\",\"size\":500000000,\"priority\":1}");
+        }
+        partialRenamed.append("]");
+        allRenamed.append("]");
+
+        filesProvider = call -> switch (call) {
+            case 3 -> initialBatch;
+            case 4 -> partialRenamed.toString();
+            default -> allRenamed.toString();
+        };
+        assertFalse(qb.rename(ti), "must wait for next tick if refreshed file list does not confirm all renamed targets");
+        assertTrue(startedHashes.isEmpty(), "must not start before rename confirmation");
+        assertNotNull(CollectionService.getPendingAni(hash), "must retain pending cache until rename confirmed");
+
+        // Poll 4: refreshed file list confirms all 7 targets -> starts task and clears pending cache.
         assertTrue(qb.rename(ti));
         assertEquals(7, renamed.size());
         assertEquals(Set.of(7, 8), zeroPrioIds);
         assertEquals(List.of(hash), startedHashes);
         assertNull(CollectionService.getPendingAni(hash));
+    }
+
+    @Test
+    void previewFiltersNonBitCometPaddingFilesAndNonMediaExtensions() {
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("name", "BanngaiBatch");
+        info.put("piece length", 16384L);
+        info.put("pieces", new byte[20]);
+        List<Map<String, Object>> files = new ArrayList<>();
+        for (int i = 1; i <= 13; i++) {
+            String ep = String.format("%02d", i);
+            files.add(Map.of("length", 500_000_000L, "path", List.of("[Banngai] Demo - " + ep + " [1080P].mkv")));
+            files.add(Map.of("length", 50_000L, "path", List.of("[Banngai] Demo - " + ep + " [1080P].sc.ass")));
+            files.add(Map.of("length", 50_000L, "path", List.of("[Banngai] Demo - " + ep + " [1080P].tc.ass")));
+        }
+        // 40 real-style padding files WITHOUT the string "BitComet"
+        for (int i = 0; i < 40; i++) {
+            files.add(Map.of("length", 1024L, "path", List.of("_____padding_file_" + i + "_____")));
+        }
+        files.add(Map.of("length", 2048L, "path", List.of("readme.txt")));
+        info.put("files", files);
+
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("info", info);
+        String base64 = Base64.getEncoder().encodeToString(new Bencode(StandardCharsets.ISO_8859_1).encode(root));
+
+        CollectionInfo col = new CollectionInfo()
+                .setTorrent(base64)
+                .setAni(createCollectionAni());
+
+        List<ani.rss.entity.Item> preview = new CollectionService().preview(col);
+        assertEquals(39, preview.size(), "must keep 13 mkv + 26 ass and drop all 40 padding files + readme.txt");
+        assertTrue(preview.stream().noneMatch(it -> it.getTitle().contains("padding_file")));
     }
 }

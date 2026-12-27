@@ -457,6 +457,16 @@ public class qBittorrent implements BaseDownload {
                     .thenFunction(HttpResponse::isOk);
             Assert.isTrue(ok, "重命名失败 {} ==> {}", oldPath, newPath);
         }
+        if (!targetNames.isEmpty()) {
+            Set<String> updatedNames = new HashSet<>();
+            for (qBittorrentTorrentsInfo.FileEntity f : files(torrentsInfo, false)) {
+                updatedNames.add(f.getName());
+            }
+            if (!updatedNames.containsAll(targetNames)) {
+                log.debug("{} 合集重命名尚未全部生效，等待下一轮重试", hash);
+                return false;
+            }
+        }
         Boolean started = start(torrentsInfo);
         Assert.isTrue(started, "开始合集任务失败 {}", torrentsInfo.getName());
         CollectionService.removePendingAni(hash);

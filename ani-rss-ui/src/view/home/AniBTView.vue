@@ -1,5 +1,4 @@
 <template>
-  <CollectionView ref="collectionRef"/>
   <BatchAdditionView ref="batchAdditionRef" v-model="batchAdditionDialogVisible" :items="batchAdditionItems"
                      type="ani-bt"
                      @done="batchDone"/>
@@ -117,7 +116,7 @@
                                         {{ formatDate(ti['publishedAt']) }}
                                       </p>
                                       <div>
-                                        <el-button bg size="small" text @click="importCollection(group, ti)">合集下载</el-button>
+                                        <el-button v-if="!props.fillMode" bg size="small" text @click="importCollection(group, ti)">合集下载</el-button>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet']  )"/>
                                       </div>
                                     </div>
@@ -146,11 +145,9 @@ import {ElMessage, ElText} from "element-plus";
 import {DocumentCopy} from "@element-plus/icons-vue";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
-import CollectionView from './CollectionView.vue'
 
-const collectionRef = ref()
 const importCollection = (group, ti) => {
-  collectionRef.value?.show({
+  emit('collection', {
     bgmId: group.bgmId,
     subgroup: group.name,
     torrentUrl: ti.releaseId ? `https://anibt.net/api/torrent/${ti.releaseId}.torrent` : ti.magnet
@@ -317,7 +314,7 @@ let open = url => {
 
 defineExpose({show})
 
-let emit = defineEmits(['callback'])
+let emit = defineEmits(['callback', 'collection'])
 
 let batchAdditionNum = ref(0)
 let batchAdditionDialogVisible = ref(false)

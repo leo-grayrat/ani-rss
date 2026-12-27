@@ -1,5 +1,4 @@
 <template>
-  <CollectionView ref="collectionRef"/>
   <BatchAdditionView ref="batchAdditionRef" v-model="batchAdditionDialogVisible" :items="batchAdditionItems"
                      type="mikan"
                      @done="batchDone"/>
@@ -113,7 +112,7 @@
                                         {{ ti['createdAt'] }}
                                       </p>
                                       <div>
-                                        <el-button bg size="small" text @click="importCollection(group, ti)">合集下载</el-button>
+                                        <el-button v-if="!props.fillMode" bg size="small" text @click="importCollection(group, ti)">合集下载</el-button>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet'])"/>
                                         <el-button :icon="DownloadIcon" bg text @click="openUrl(ti['torrent'])"/>
                                       </div>
@@ -144,11 +143,9 @@ import {DocumentCopy, Download as DownloadIcon} from "@element-plus/icons-vue";
 import {proxyImage} from "@/js/global.js";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
-import CollectionView from './CollectionView.vue'
 
-const collectionRef = ref()
 const importCollection = (group, ti) => {
-  collectionRef.value?.show({
+  emit('collection', {
     bgmUrl: group.bgmUrl,
     subgroup: group.label,
     torrentUrl: ti.torrent || ti.magnet
@@ -362,7 +359,7 @@ let open = url => {
 
 defineExpose({show})
 
-let emit = defineEmits(['callback'])
+let emit = defineEmits(['callback', 'collection'])
 
 
 let batchAdditionNum = ref(0)

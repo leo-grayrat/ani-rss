@@ -1,6 +1,6 @@
 <template>
   <div class="subscription-page app-page-layout">
-    <AddView ref="addRef"/>
+    <AddView ref="addRef" @collection="payload => collectionRef?.show(payload)"/>
     <CollectionView ref="collectionRef"/>
     <ManageView ref="manageRef"/>
     <PageHeaderView title="订阅" :subtitle="`共 ${subscriptionTotal} 个订阅`"/>
