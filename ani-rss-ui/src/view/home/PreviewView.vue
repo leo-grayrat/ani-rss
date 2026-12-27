@@ -101,7 +101,7 @@
           <el-table-column v-if="showSwarmCounts" label="做种人数" min-width="100" prop="seeders" sortable
                            :sort-method="compareSeeders">
             <template #default="{row}">
-              <el-tooltip content="RSS 源站报告的人数，可能滞后；未知不等于零" placement="top">
+              <el-tooltip content="源站 / Tracker 统计" placement="top">
                 <span>{{ row.seeders ?? '未知' }}</span>
               </el-tooltip>
             </template>
@@ -138,7 +138,7 @@ import {computed, ref} from "vue";
 import {ElMessage, ElMessageBox} from "element-plus";
 import PopconfirmView from "@/view/custom/PopconfirmView.vue";
 import * as http from "@/js/http.js";
-import {compareSeeders, hasSwarmCounts} from "@/js/swarmSort.js";
+import {compareSeeders, extractInfoHash, hasSwarmCounts} from "@/js/swarmSort.js";
 
 const props = defineProps({
   ani: {
@@ -251,11 +251,29 @@ const loadPreview = async () => {
       return
     }
     const data = res.data ?? {}
+    const items = data.items ?? []
     previewData.value = {
       ...createEmptyPreview(),
       ...data,
-      items: data.items ?? [],
+      items,
       omitList: data.omitList ?? []
+    }
+    const missingHashes = [...new Set(
+        items.filter(it => it.seeders == null && it.leechers == null)
+            .map(extractInfoHash)
+            .filter(Boolean)
+    )]
+    if (missingHashes.length) {
+      http.trackerScrape(missingHashes).then(scrapeRes => {
+        if (currentVersion !== loadVersion) return
+        const counts = scrapeRes.data || {}
+        previewData.value.items = previewData.value.items.map(it => {
+          const hit = counts[extractInfoHash(it)]
+          return hit && it.seeders == null && it.leechers == null
+              ? {...it, seeders: hit.seeders, leechers: hit.leechers}
+              : it
+        })
+      }).catch(() => {})
     }
   } finally {
     if (currentVersion === loadVersion) {
