@@ -76,27 +76,20 @@ public class RenameUtil {
             e = ReUtil.get(customEpisodeStr, itemTitle, customEpisodeGroupIndex);
         } else {
             range = extractRange(itemTitle);
-            if (range == null) {
-                e = ReUtil.get(REG_STR, itemTitle, 2);
-            }
+            e = range == null ? ReUtil.get(REG_STR, itemTitle, 2) : null;
         }
 
-        double episode;
-        Double episodeEnd = null;
-        if (range != null) {
-            episode = range[0] + offset;
-            episodeEnd = (double) (range[1] + offset);
-        } else {
-            if (StrUtil.isBlank(e)) {
-                return false;
-            }
-            String episodeStrRaw = ReUtil.get("\\d+(\\.5)?", e, 0);
-            if (StrUtil.isBlank(episodeStrRaw)) {
-                return false;
-            }
-            episode = Double.parseDouble(episodeStrRaw) + offset;
+        if (range == null && StrUtil.isBlank(e)) {
+            return false;
         }
 
+        String episodeStr = range == null ? ReUtil.get("\\d+(\\.5)?", e, 0) : null;
+        if (range == null && StrUtil.isBlank(episodeStr)) {
+            return false;
+        }
+
+        double episode = range != null ? range[0] + offset : Double.parseDouble(episodeStr) + offset;
+        Double episodeEnd = range != null ? (double) (range[1] + offset) : null;
         item.setEpisode(episode).setEpisodeEnd(episodeEnd);
 
         String seasonFormat = String.format("%02d", season);
@@ -104,7 +97,7 @@ public class RenameUtil {
                 ? String.format("%02d-E%02d", (int) episode, episodeEnd.intValue())
                 : String.format("%02d", (int) episode);
 
-        String episodeStr = episodeEnd != null
+        episodeStr = episodeEnd != null
                 ? ((int) episode) + "-" + episodeEnd.intValue()
                 : String.valueOf((int) episode);
 

@@ -66,7 +66,7 @@ public class DownloadService {
 
         List<TorrentsInfo> torrentsInfos = TorrentUtil.getTorrentsInfos();
 
-        int currentDownloadCount = 0;
+        Set<Double> countedMasterEpisodes = new HashSet<>();
         List<Item> items = ItemsUtil.getItems(ani);
 
         ItemsUtil.omit(ani, items);
@@ -102,16 +102,12 @@ public class DownloadService {
             // 已经下载过
             if (torrent.exists()) {
                 log.debug("种子记录已存在 {}", reName);
-                if (master && !is5) {
-                    currentDownloadCount += coveredCount;
-                }
+                recordMasterEpisodes(countedMasterEpisodes, item, master, is5);
                 continue;
             }
 
-            if (notDownload.contains(episode)) {
-                if (master && !is5) {
-                    currentDownloadCount += coveredCount;
-                }
+            if (item.coveredEpisodes().stream().allMatch(notDownload::contains)) {
+                recordMasterEpisodes(countedMasterEpisodes, item, master, is5);
                 log.debug("已被禁止下载: {}", reName);
                 continue;
             }
@@ -128,15 +124,11 @@ public class DownloadService {
                     String newPubDateFormat = DateUtil.format(newPubDate, "yyyy-MM-dd");
                     // 日期不一致则跳过
                     if (!pubDateFormat.equals(newPubDateFormat)) {
-                        if (master && !is5) {
-                            currentDownloadCount++;
-                        }
+                        recordMasterEpisodes(countedMasterEpisodes, item, master, is5);
                         continue;
                     }
                 } else if (item != newItem) {
-                    if (master && !is5) {
-                        currentDownloadCount++;
-                    }
+                    recordMasterEpisodes(countedMasterEpisodes, item, master, is5);
                     continue;
                 }
             }
@@ -195,18 +187,14 @@ public class DownloadService {
                             // hash 相同
                             torrentsInfo.getHash().equals(hash))) {
                 log.info("已有下载任务 hash:{} name:{}", hash, reName);
-                if (master && !is5) {
-                    currentDownloadCount++;
-                }
+                recordMasterEpisodes(countedMasterEpisodes, item, master, is5);
                 continue;
             }
 
             // 未开启rename不进行检测
             if (itemDownloaded(ani, item, true)) {
                 log.info("本地文件已存在 {}", reName);
-                if (master && !is5) {
-                    currentDownloadCount++;
-                }
+                recordMasterEpisodes(countedMasterEpisodes, item, master, is5);
                 continue;
             }
 
@@ -235,9 +223,7 @@ public class DownloadService {
 
             download(ani, item, savePath, saveTorrent);
 
-            if (master && !is5) {
-                currentDownloadCount += coveredCount;
-            }
+            recordMasterEpisodes(countedMasterEpisodes, item, master, is5);
             count++;
         }
 
@@ -259,11 +245,22 @@ public class DownloadService {
         if (totalEpisodeNumber < 1) {
             return;
         }
-        if (currentDownloadCount >= totalEpisodeNumber) {
+        if (countedMasterEpisodes.size() >= totalEpisodeNumber) {
             log.info("{} 第 {} 季 共 {} 集 已全部下载完成, 自动停止订阅", title, season, totalEpisodeNumber);
             NotificationUtil.send(CONFIG, ani, StrFormatter.format("{} 订阅已完结", title), NotificationStatusEnum.COMPLETED);
             ani.setEnable(false);
             AniUtil.sync();
+        }
+    }
+
+    private static void recordMasterEpisodes(Set<Double> counted, Item item, boolean master, boolean is5) {
+        if (!master || is5) {
+            return;
+        }
+        for (Double ep : item.coveredEpisodes()) {
+            if (!ItemsUtil.is5(ep)) {
+                counted.add(ep);
+            }
         }
     }
 
