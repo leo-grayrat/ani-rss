@@ -34,10 +34,13 @@ public class ConnectionDiagnostics {
     }
 
     private List<String> cachedWarnings;
+    private String cachedKey;
     private long checkedAt;
 
     public synchronized List<String> localWarnings(Config config) {
-        if (cachedWarnings != null && System.nanoTime() - checkedAt < TimeUnit.SECONDS.toNanos(30)) {
+        String key = configKey(config);
+        if (cachedWarnings != null && key.equals(cachedKey)
+                && System.nanoTime() - checkedAt < TimeUnit.SECONDS.toNanos(30)) {
             return cachedWarnings;
         }
         List<String> warnings = new ArrayList<>();
@@ -54,8 +57,15 @@ public class ConnectionDiagnostics {
         if (Boolean.TRUE.equals(config.getProxy())) {
             check(warnings, "代理", config.getProxyHost(), config.getProxyPort());
         }
+        cachedKey = key;
         checkedAt = System.nanoTime();
         return cachedWarnings = List.copyOf(warnings);
+    }
+
+    private static String configKey(Config config) {
+        return config.getDownloadToolType() + "|" + config.getDownloadToolHost()
+                + "|" + Boolean.TRUE.equals(config.getProxy())
+                + "|" + config.getProxyHost() + "|" + config.getProxyPort();
     }
 
     private void check(List<String> warnings, String service, String host, Integer port) {
