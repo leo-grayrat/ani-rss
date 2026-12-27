@@ -36,7 +36,7 @@
                                @click="bgmRef?.show(data.ani.title)"/>
                   </div>
                   <div v-if="!data.show" class="change-title-button">
-                    <el-button link type="primary" @click="enableManual">跳过搜索，直接填写或导入链接</el-button>
+                    <el-button link type="primary" @click="enableManual">手动填写</el-button>
                   </div>
                   <div v-if="data.show" class="change-title-button">
                     <el-button :loading="getBgmNameLoading"
@@ -162,11 +162,11 @@
                 <div class="section-heading">
                   <div><span class="section-kicker">种子来源</span>
                     <h3>上传种子或填入链接</h3></div>
-                  <span class="section-hint">支持 .torrent 文件、直链与 magnet</span>
+                  <span class="section-hint">支持 .torrent / 磁力链接</span>
                 </div>
                 <el-form-item label="链接" class="form-item-wide">
                   <el-input v-model="data.torrentUrl" clearable
-                            placeholder="可选：.torrent 直链或 magnet:?xt=urn:btih:..."/>
+                            placeholder=".torrent 或磁力链接"/>
                 </el-form-item>
                 <el-form-item label="文件" class="form-item-wide">
                   <div v-if="data.filename" class="uploaded-file">
@@ -194,9 +194,9 @@
       </el-scrollbar>
     </div>
     <div class="dialog-footer">
-      <span v-if="!hasSource" class="footer-hint">上传种子或填入链接后可开始下载</span>
-      <span v-else-if="data.filename" class="footer-hint">已上传种子，可预览或开始下载</span>
-      <span v-else class="footer-hint">磁力/链接将交由后台异步拉取元数据并重命名</span>
+      <span v-if="!hasSource" class="footer-hint">请上传种子或填入链接</span>
+      <span v-else-if="data.filename" class="footer-hint">可预览或开始下载</span>
+      <span v-else class="footer-hint">添加后自动重命名</span>
       <div class="footer-actions">
         <el-button :disabled="!canPreview" plain
                    icon="Grid"
