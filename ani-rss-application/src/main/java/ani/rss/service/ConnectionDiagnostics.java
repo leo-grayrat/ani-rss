@@ -79,11 +79,11 @@ public class ConnectionDiagnostics {
         } catch (IOException ignored) {
             // A TCP failure alone does not prove Windows reserved the port.
         }
-        String message = service + "（" + address + "）无法建立连接，请检查服务是否启动及监听端口。";
+        String message = service + " (" + address + ") 连接失败";
         boolean ipv6 = host.contains(":");
         if (containsPort(ipv6 ? ipv6Ranges : ipv4Ranges, port)
                 || ("localhost".equalsIgnoreCase(host) && containsPort(ipv6Ranges, port))) {
-            message += " Windows 启动时读取的 TCP 排除范围包含该端口，可检查服务启动日志或更换端口。";
+            message += "（端口在 Windows TCP 保留范围内，请检查服务或更换端口）";
         }
         warnings.add(message);
     }
