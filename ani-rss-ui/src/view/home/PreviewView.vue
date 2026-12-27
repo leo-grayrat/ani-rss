@@ -98,7 +98,8 @@
             </template>
           </el-table-column>
           <el-table-column prop="formatSize" label="大小" width="120"/>
-          <el-table-column v-if="hasSwarmCounts" label="做种人数" min-width="100" prop="seeders">
+          <el-table-column v-if="hasSwarmCounts" label="做种人数" min-width="100" prop="seeders" sortable
+                           :sort-method="(a, b) => (a.seeders ?? -1) - (b.seeders ?? -1)">
             <template #default="{row}">
               <el-tooltip content="RSS 源站报告的人数，可能滞后；未知不等于零" placement="top">
                 <span>{{ row.seeders ?? '未知' }}</span>
