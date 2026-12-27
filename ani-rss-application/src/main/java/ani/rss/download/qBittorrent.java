@@ -10,6 +10,7 @@ import ani.rss.entity.torrent.TorrentsInfo;
 import ani.rss.entity.torrent.qBittorrentTorrentsInfo;
 import ani.rss.enums.StringEnum;
 import ani.rss.enums.TorrentsTagEnum;
+import ani.rss.service.CollectionService;
 import ani.rss.service.DownloadService;
 import ani.rss.util.basic.HttpReq;
 import ani.rss.util.other.ConfigUtil;
@@ -290,6 +291,12 @@ public class qBittorrent implements BaseDownload {
 
     @Override
     public Boolean rename(TorrentsInfo torrentsInfo) {
+        String hash = torrentsInfo.getHash();
+        Ani pendingCollectionAni = CollectionService.getPendingAni(hash);
+        if (pendingCollectionAni != null) {
+            return renameCollection(torrentsInfo, pendingCollectionAni);
+        }
+
         String reName = torrentsInfo.getName();
 
         if (StrUtil.isBlank(reName) || !ReUtil.contains(StringEnum.SEASON_REG, reName)) {
@@ -301,8 +308,6 @@ public class qBittorrent implements BaseDownload {
             }
             return true;
         }
-
-        String hash = torrentsInfo.getHash();
 
         Optional<Ani> aniOpt = downloadService.findAniByDownloadPath(torrentsInfo);
 
@@ -410,6 +415,52 @@ public class qBittorrent implements BaseDownload {
 
         log.warn("重命名貌似出现了问题？{}", reName);
         return false;
+    }
+
+    private Boolean renameCollection(TorrentsInfo torrentsInfo, Ani ani) {
+        String hash = torrentsInfo.getHash();
+        List<qBittorrentTorrentsInfo.FileEntity> files = files(torrentsInfo, false);
+        if (files.isEmpty()) {
+            log.debug("{} 合集磁力链接还在获取元数据中", hash);
+            return false;
+        }
+        Set<String> existingNames = new HashSet<>();
+        for (qBittorrentTorrentsInfo.FileEntity f : files) {
+            existingNames.add(f.getName());
+        }
+        Set<String> targetNames = new HashSet<>();
+        for (qBittorrentTorrentsInfo.FileEntity file : files) {
+            String oldPath = file.getName();
+            Item renamed = CollectionService.matchFile(ani, oldPath)
+                    ? CollectionService.renameFileItem(ani, oldPath, file.getSize())
+                    : null;
+            String newPath = renamed == null ? null : renamed.getReName();
+            if (newPath == null || targetNames.contains(newPath)) {
+                if (file.getPriority() > 0) {
+                    postApi("/api/v2/torrents/filePrio")
+                            .form("hash", hash)
+                            .form("id", file.getIndex())
+                            .form("priority", 0)
+                            .thenFunction(HttpResponse::isOk);
+                }
+                continue;
+            }
+            targetNames.add(newPath);
+            if (oldPath.equals(newPath) || existingNames.contains(newPath)) {
+                continue;
+            }
+            log.info("合集重命名 {} ==> {}", oldPath, newPath);
+            Boolean ok = postApi("/api/v2/torrents/renameFile")
+                    .form("hash", hash)
+                    .form("oldPath", oldPath)
+                    .form("newPath", newPath)
+                    .thenFunction(HttpResponse::isOk);
+            Assert.isTrue(ok, "重命名失败 {} ==> {}", oldPath, newPath);
+        }
+        Boolean started = start(torrentsInfo);
+        Assert.isTrue(started, "开始合集任务失败 {}", torrentsInfo.getName());
+        CollectionService.removePendingAni(hash);
+        return true;
     }
 
     @Override

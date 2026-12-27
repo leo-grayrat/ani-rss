@@ -1,4 +1,5 @@
 <template>
+  <CollectionView ref="collectionRef"/>
   <BatchAdditionView ref="batchAdditionRef" v-model="batchAdditionDialogVisible" :items="batchAdditionItems"
                      type="mikan"
                      @done="batchDone"/>
@@ -112,6 +113,7 @@
                                         {{ ti['createdAt'] }}
                                       </p>
                                       <div>
+                                        <el-button bg size="small" text @click="importCollection(group, ti)">合集下载</el-button>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet'])"/>
                                         <el-button :icon="DownloadIcon" bg text @click="openUrl(ti['torrent'])"/>
                                       </div>
@@ -142,6 +144,16 @@ import {DocumentCopy, Download as DownloadIcon} from "@element-plus/icons-vue";
 import {proxyImage} from "@/js/global.js";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
+import CollectionView from './CollectionView.vue'
+
+const collectionRef = ref()
+const importCollection = (group, ti) => {
+  collectionRef.value?.show({
+    bgmUrl: group.bgmUrl,
+    subgroup: group.label,
+    torrentUrl: ti.torrent || ti.magnet
+  })
+}
 
 // 回填模式由编辑订阅和备用 RSS 场景显式启用，默认保持新增订阅流程。
 const props = defineProps({

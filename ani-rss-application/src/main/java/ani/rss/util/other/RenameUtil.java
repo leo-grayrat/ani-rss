@@ -104,7 +104,7 @@ public class RenameUtil {
 
         renameTemplate = replaceEpisodeTitle(renameTemplate, episode, ani);
 
-        String bgmId = BgmUtil.getSubjectId(ani);
+        String bgmId = StrUtil.isNotBlank(ani.getBgmUrl()) ? BgmUtil.getSubjectId(ani) : "";
         renameTemplate = renameTemplate.replace("${bgmId}", bgmId);
 
         if (renameTemplate.contains("${jpTitle}")) {

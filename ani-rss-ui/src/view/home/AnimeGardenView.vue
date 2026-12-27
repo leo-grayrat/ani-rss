@@ -1,4 +1,5 @@
 <template>
+  <CollectionView ref="collectionRef"/>
   <BatchAdditionView ref="batchAdditionRef" v-model="batchAdditionDialogVisible" :items="batchAdditionItems"
                      type="anime-garden"
                      @done="batchDone"/>
@@ -99,6 +100,7 @@
                                         {{ ti['createdAt'] }}
                                       </p>
                                       <div>
+                                        <el-button bg size="small" text @click="importCollection(group, ti)">合集下载</el-button>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet']  )"/>
                                       </div>
                                     </div>
@@ -127,6 +129,16 @@ import {ElMessage, ElText} from "element-plus";
 import {DocumentCopy} from "@element-plus/icons-vue";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
+import CollectionView from './CollectionView.vue'
+
+const collectionRef = ref()
+const importCollection = (group, ti) => {
+  collectionRef.value?.show({
+    bgmId: group.bgmId,
+    subgroup: group.name,
+    torrentUrl: ti.magnet
+  })
+}
 import {proxyImage} from "@/js/global.js";
 import {fromNow} from "@/js/format.js";
 
