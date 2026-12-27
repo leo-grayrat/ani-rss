@@ -98,15 +98,15 @@
             </template>
           </el-table-column>
           <el-table-column prop="formatSize" label="大小" width="120"/>
-          <el-table-column v-if="hasSwarmCounts" label="做种人数" min-width="100" prop="seeders" sortable
-                           :sort-method="(a, b) => (a.seeders ?? -1) - (b.seeders ?? -1)">
+          <el-table-column v-if="showSwarmCounts" label="做种人数" min-width="100" prop="seeders" sortable
+                           :sort-method="compareSeeders">
             <template #default="{row}">
               <el-tooltip content="RSS 源站报告的人数，可能滞后；未知不等于零" placement="top">
                 <span>{{ row.seeders ?? '未知' }}</span>
               </el-tooltip>
             </template>
           </el-table-column>
-          <el-table-column v-if="hasSwarmCounts" label="下载人数" min-width="100" prop="leechers">
+          <el-table-column v-if="showSwarmCounts" label="下载人数" min-width="100" prop="leechers">
             <template #default="{row}">{{ row.leechers ?? '未知' }}</template>
           </el-table-column>
           <el-table-column label="种子" width="150">
@@ -138,6 +138,7 @@ import {computed, ref} from "vue";
 import {ElMessage, ElMessageBox} from "element-plus";
 import PopconfirmView from "@/view/custom/PopconfirmView.vue";
 import * as http from "@/js/http.js";
+import {compareSeeders, hasSwarmCounts} from "@/js/swarmSort.js";
 
 const props = defineProps({
   ani: {
@@ -179,7 +180,7 @@ let loadVersion = 0
 const activeFilter = computed(() =>
     filters.find(filter => filter.label === selectedFilter.value) ?? filters[0]
 )
-const hasSwarmCounts = computed(() => previewData.value.items.some(item => item.seeders != null || item.leechers != null))
+const showSwarmCounts = computed(() => hasSwarmCounts(previewData.value.items))
 const visibleItems = computed(() => previewData.value.items.filter(activeFilter.value.predicate))
 const selectedDownloadedItems = computed(() => selectedItems.value.filter(item => item.hasDownloaded))
 const notDownloadEpisodes = computed(() => new Set(props.ani.notDownload ?? []))
