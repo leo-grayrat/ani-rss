@@ -264,7 +264,18 @@ public class ItemsUtil {
                     }
                     return false;
                 }).toList();
-        return CollUtil.distinct(items, item -> item.getEpisode().toString(), true);
+        Map<String, Item> dedup = new LinkedHashMap<>();
+        for (Item it : items) {
+            String key = it.getEpisode().toString();
+            Item prev = dedup.get(key);
+            int prevVer = prev == null || prev.getVersion() == null ? 0 : prev.getVersion();
+            int currVer = it.getVersion() == null ? 1 : it.getVersion();
+            // On equal version, keep the later entry to preserve original reverse-RSS tie breaking.
+            if (prev == null || currVer >= prevVer) {
+                dedup.put(key, it);
+            }
+        }
+        return new ArrayList<>(dedup.values());
     }
 
     /**

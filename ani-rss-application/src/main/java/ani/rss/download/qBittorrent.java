@@ -165,16 +165,16 @@ public class qBittorrent implements BaseDownload {
         httpRequest.thenFunction(HttpResponse::isOk);
 
         String hash = FileUtil.mainName(torrentFile);
+        boolean hasHexHash = ReUtil.isMatch("^[a-fA-F0-9]{40}$", hash);
 
         for (int i = 0; i < 3; i++) {
             ThreadUtil.sleep(1000 * 10);
             List<TorrentsInfo> torrentsInfos = getTorrentsInfos();
             Optional<TorrentsInfo> optionalTorrentsInfo = torrentsInfos
                     .stream()
-                    .filter(torrentsInfo ->
-                            torrentsInfo.getHash().equals(hash) ||
-                                    torrentsInfo.getName().equals(name)
-                    )
+                    .filter(torrentsInfo -> hasHexHash
+                            ? torrentsInfo.getHash().equalsIgnoreCase(hash)
+                            : torrentsInfo.getHash().equalsIgnoreCase(hash) || torrentsInfo.getName().equals(name))
                     .findFirst();
             if (optionalTorrentsInfo.isPresent()) {
                 return true;
