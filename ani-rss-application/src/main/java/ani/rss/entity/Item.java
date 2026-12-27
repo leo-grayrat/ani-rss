@@ -46,6 +46,13 @@ public class Item implements Serializable {
     private Double episode;
 
     /**
+     * 修订版本号，默认 1
+     */
+    @Nullable
+    @Schema(description = "修订版本号")
+    private Integer version;
+
+    /**
      * 大小
      */
     @Schema(description = "大小")

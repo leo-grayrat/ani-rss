@@ -224,20 +224,22 @@ public class DownloadService {
                 continue;
             }
 
-            deleteStandbyRss(ani, item);
-
             if (!AniUtil.ANI_LIST.contains(ani)) {
                 return;
             }
 
-            sync = true;
+            boolean success = download(ani, item, savePath, saveTorrent);
+            count++;
+            if (!success) {
+                continue;
+            }
 
-            download(ani, item, savePath, saveTorrent);
+            deleteStandbyRss(ani, item);
+            sync = true;
 
             if (master && !is5) {
                 currentDownloadCount++;
             }
-            count++;
         }
 
         if (sync) {
@@ -301,8 +303,12 @@ public class DownloadService {
 
         List<TorrentsInfo> torrentsInfos = TorrentUtil.findTorrentsInfosByAni(ani);
 
+        String newHash = StrUtil.blankToDefault(item.getInfoHash(), "");
         // 删除备用rss任务
         for (TorrentsInfo torrentsInfo : torrentsInfos) {
+            if (StrUtil.isNotBlank(newHash) && newHash.equalsIgnoreCase(torrentsInfo.getHash())) {
+                continue;
+            }
             String name = torrentsInfo.getName();
             if (!ReUtil.contains(StringEnum.SEASON_REG, name)) {
                 continue;
@@ -368,7 +374,7 @@ public class DownloadService {
      * @param savePath    保存位置
      * @param torrentFile 种子文件
      */
-    public void download(Ani ani, Item item, String savePath, File torrentFile) {
+    public boolean download(Ani ani, Item item, String savePath, File torrentFile) {
         ani = ObjectUtil.clone(ani);
 
         String name = item.getReName();
@@ -381,7 +387,7 @@ public class DownloadService {
 
         if (!torrentFile.exists()) {
             log.error("种子下载出现问题 {} {}", name, torrentFile);
-            return;
+            return false;
         }
         ThreadUtil.sleep(1000);
         savePath = FileUtils.getAbsolutePath(savePath);
@@ -396,7 +402,7 @@ public class DownloadService {
         for (int i = 1; i <= downloadRetry; i++) {
             try {
                 if (TorrentUtil.download(ani, item, savePath, torrentFile)) {
-                    return;
+                    return true;
                 }
             } catch (Exception e) {
                 String message = ExceptionUtils.getMessage(e);
@@ -412,6 +418,7 @@ public class DownloadService {
         NotificationUtil.send(CONFIG, ani,
                 StrFormatter.format("{} 添加失败，疑似为坏种", name),
                 NotificationStatusEnum.ERROR);
+        return false;
     }
 
     /**
@@ -649,6 +656,15 @@ public class DownloadService {
 
         Boolean fileExist = CONFIG.getFileExist();
         if (!fileExist) {
+            return false;
+        }
+
+        boolean allowVersionWash = item.getVersion() != null
+                && item.getVersion() > 1
+                && Boolean.TRUE.equals(CONFIG.getDelete())
+                && Boolean.TRUE.equals(CONFIG.getStandbyRss())
+                && !Boolean.TRUE.equals(CONFIG.getCoexist());
+        if (allowVersionWash) {
             return false;
         }
 
