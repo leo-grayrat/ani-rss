@@ -18,7 +18,7 @@ import java.util.*;
 @Slf4j
 public class RenameUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
-    public static final String REG_STR = "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d+)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)";
+    public static final String REG_STR = "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d+)?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d+)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)";
     private static final java.util.regex.Pattern ATTACHED_VERSION_REG = java.util.regex.Pattern.compile("[vV](\\d+)");
     private static final java.util.regex.Pattern STANDALONE_VERSION_REG = java.util.regex.Pattern.compile("\\[[vV](\\d+)]");
 

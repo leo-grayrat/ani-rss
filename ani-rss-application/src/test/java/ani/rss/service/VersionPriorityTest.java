@@ -179,9 +179,22 @@ class VersionPriorityTest {
         assertEquals(2, RenameUtil.extractVersion("[01v2]", "[Group] Anime [01v2][1080P]"));
         assertEquals(3, RenameUtil.extractVersion("[01V3]", "[Group] Anime [01V3][1080P]"));
         assertEquals(10, RenameUtil.extractVersion("[01v10]", "[Group] Anime [01v10][1080P]"));
+        assertEquals(2, RenameUtil.extractVersion(" - 01v2", "[LoliHouse] 22/7 / Nanabun no Nijuuni - 01v2 [WebRip 1080p HEVC-10bit AAC][英文内封字幕]"));
         assertEquals(2, RenameUtil.extractVersion(" - 06", "[ANi] 擅長逃跑的殿下 - 06 [1080P][Baha][WEB-DL][AAC AVC][CHT][V2]"));
         assertEquals(2, RenameUtil.extractVersion(" - 03", "[Prejudice-Studio] Demo - 03 [WebRip 1080p][V2]"));
         assertEquals(2, RenameUtil.extractVersion("[01]", "[Group] Anime [01][V2][1080P]"));
+
+        // Verify full RenameUtil.rename captures dash-prefixed - 01v2 / - 01v3 end-to-end
+        Ani ani = createAni("http://127.0.0.1/rss");
+        Item dashV2 = new Item().setTitle("[LoliHouse] 22/7 / Nanabun no Nijuuni - 01v2 [WebRip 1080p HEVC-10bit AAC][英文内封字幕]").setSubgroup("LoliHouse");
+        assertTrue(RenameUtil.rename(ani, dashV2));
+        assertEquals(1.0, dashV2.getEpisode());
+        assertEquals(2, dashV2.getVersion());
+
+        Item dashV3 = new Item().setTitle("[喵萌奶茶屋&LoliHouse] 白猫计划 零之纪元 / Shironeko Project Zero Chronicle - 01v3 [WebRip 1080p HEVC-10bit AAC][简繁内封字幕]").setSubgroup("LoliHouse");
+        assertTrue(RenameUtil.rename(ani, dashV3));
+        assertEquals(1.0, dashV3.getEpisode());
+        assertEquals(3, dashV3.getVersion());
     }
 
     @Test
@@ -265,6 +278,48 @@ class VersionPriorityTest {
         ds.downloadAni(ani);
 
         assertEquals(List.of(v1Hash), deletedHashes, "must delete only old v1 hash, never the new v2 hash");
+        assertEquals(1, liveTorrents.size());
+        assertEquals(v2Hash, liveTorrents.get(0).getHash());
+    }
+
+    @Test
+    void fileExistAllowsV2WashOnlyWhenAutoDeleteEnabled() throws Exception {
+        String v1Hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        String v2Hash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        String rssUrl = startRss(itemXml("[SweetSub&amp;LoliHouse] Demo - 01v2 [WebRip 1080p]", v2Hash));
+        Ani ani = createAni(rssUrl);
+        AniUtil.ANI_LIST.add(ani);
+
+        ConfigUtil.CONFIG.setFileExist(true).setRename(true).setDelete(false).setStandbyRss(true).setCoexist(false);
+        DownloadService ds = new DownloadService();
+        String savePath = ds.getDownloadPath(ani);
+        Files.createDirectories(Path.of(savePath));
+        Files.writeString(Path.of(savePath, "[Group] Demo S01E01.mkv"), "v1-video");
+
+        liveTorrents.add(new TorrentsInfo()
+                .setHash(v1Hash)
+                .setName("[Group] Demo S01E01")
+                .setSavePath(savePath)
+                .setState(TorrentsStateEnum.stalledUP)
+                .setTagList(List.of("ani-rss")));
+
+        // delete=false: v2 must be skipped safely without duplicating v1
+        acceptAdd.set(true);
+        ds.downloadAni(ani);
+        assertEquals(1, liveTorrents.size());
+        assertEquals(v1Hash, liveTorrents.get(0).getHash());
+        assertTrue(deletedHashes.isEmpty());
+
+        // Clear saved torrent record created by itemDownloaded skip so we can test delete=true cleanly
+        File torrentDir = new File(TorrentUtil.getTorrent(ani, new Item().setInfoHash(v2Hash)).getParent());
+        if (torrentDir.exists()) {
+            Files.walk(torrentDir.toPath()).sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+        }
+
+        // delete=true + standbyRss=true + coexist=false: v2 washes v1 and deletes old hash
+        ConfigUtil.CONFIG.setDelete(true);
+        ds.downloadAni(ani);
+        assertEquals(List.of(v1Hash), deletedHashes, "fileExist=true + delete=true must wash old v1");
         assertEquals(1, liveTorrents.size());
         assertEquals(v2Hash, liveTorrents.get(0).getHash());
     }

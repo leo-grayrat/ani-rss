@@ -659,6 +659,15 @@ public class DownloadService {
             return false;
         }
 
+        boolean allowVersionWash = item.getVersion() != null
+                && item.getVersion() > 1
+                && Boolean.TRUE.equals(CONFIG.getDelete())
+                && Boolean.TRUE.equals(CONFIG.getStandbyRss())
+                && !Boolean.TRUE.equals(CONFIG.getCoexist());
+        if (allowVersionWash) {
+            return false;
+        }
+
         Integer season = ani.getSeason();
         Boolean ova = ani.getOva();
         String reName = item.getReName();
