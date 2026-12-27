@@ -87,6 +87,7 @@
 </template>
 
 <script setup>
+import {isCompleted} from "@/js/torrentStatus.js";
 import {computed, onActivated, onDeactivated, onUnmounted, ref} from "vue";
 import * as http from "@/js/http.js";
 import {ArrowDown, Check, Sort, SortDown, SortUp} from "@element-plus/icons-vue";
@@ -126,10 +127,6 @@ const downloadingInfos = computed(() => torrentsInfos.value.filter(item => !isCo
 const activeTorrentsInfos = computed(() => activeTab.value === 'completed' ? completedInfos.value : downloadingInfos.value)
 const emptyDescription = computed(() => activeTab.value === 'completed' ? '当前无已完成任务' : '当前无下载中任务')
 const currentSortLabel = computed(() => sortTypeList.find(item => item.value === sortType.value)?.label || '名称')
-
-const isCompleted = item => {
-  return item.state === 'stoppedUP'
-}
 
 const formatTorrentSize = bytes => {
   const size = Number(bytes)
