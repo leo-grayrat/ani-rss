@@ -44,7 +44,7 @@
                                icon="DocumentAdd" text @click="getBgmName">
                       使用Bangumi
                     </el-button>
-                    <el-button :disabled="data.ani.title === data.ani.themoviedbName || !data.ani.themoviedbName.length"
+                    <el-button :disabled="data.ani.title === data.ani.themoviedbName || !data.ani.themoviedbName?.length"
                                bg
                                icon="DocumentAdd"
                                text
@@ -333,6 +333,7 @@ let enableManual = () => {
 
 let show = (preset = null) => {
   data.value.show = false
+  data.value.ani = JSON.parse(JSON.stringify(aniData))
   data.value.ani.title = ''
   data.value.torrent = ''
   data.value.torrentUrl = preset?.torrentUrl || ''
