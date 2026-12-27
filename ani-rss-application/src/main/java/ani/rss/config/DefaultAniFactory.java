@@ -48,7 +48,7 @@ public class DefaultAniFactory {
                 .setCurrentEpisodeNumber(0)
                 .setTotalEpisodeNumber(0)
                 .setMatch(List.of())
-                .setExclude(List.of("720[Pp]", "\\d-\\d", "合集", "特别篇"))
+                .setExclude(List.of("720[Pp]", "合集", "特别篇"))
                 .setBgmUrl("")
                 .setSubgroup("")
                 .setCustomEpisode(CONFIG.getCustomEpisode())

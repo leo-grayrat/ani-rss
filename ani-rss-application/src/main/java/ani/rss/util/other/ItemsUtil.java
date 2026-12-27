@@ -264,7 +264,9 @@ public class ItemsUtil {
                     }
                     return false;
                 }).toList();
-        return CollUtil.distinct(items, item -> item.getEpisode().toString(), true);
+        return CollUtil.distinct(items, item -> item.getEpisodeEnd() == null
+                ? item.getEpisode().toString()
+                : item.getEpisode() + "-" + item.getEpisodeEnd(), true);
     }
 
     /**
@@ -308,7 +310,11 @@ public class ItemsUtil {
             return list;
         }
 
-        int[] array = items.stream().mapToInt(o -> o.getEpisode().intValue()).distinct().toArray();
+        int[] array = items.stream()
+                .flatMap(o -> o.coveredEpisodes().stream())
+                .mapToInt(Double::intValue)
+                .distinct()
+                .toArray();
         int max = ArrayUtil.max(array);
         int min = ArrayUtil.min(array);
         if (max == min) {
@@ -383,25 +389,26 @@ public class ItemsUtil {
                     .toList();
         }
 
-        // 过滤掉x.5集
-        items = items
-                .stream()
-                .filter(it -> it.getEpisode() == it.getEpisode().intValue())
+        // 过滤掉x.5集并展开连续区间覆盖集数
+        List<Integer> episodes = items.stream()
+                .flatMap(it -> it.coveredEpisodes().stream())
+                .filter(ep -> ep == ep.intValue())
+                .map(Double::intValue)
+                .distinct()
                 .toList();
 
-        if (items.isEmpty()) {
+        if (episodes.isEmpty()) {
             return 0;
         }
 
         Boolean downloadNew = ani.getDownloadNew();
         if (downloadNew) {
-            return items
-                    .stream()
-                    .mapToInt(item -> item.getEpisode().intValue())
+            return episodes.stream()
+                    .mapToInt(Integer::intValue)
                     .max()
                     .orElse(0);
         }
-        return items.size();
+        return episodes.size();
     }
 
     /**
