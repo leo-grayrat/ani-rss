@@ -154,7 +154,8 @@ const visibleWeeks = computed(() => {
   const term = keyword.value.trim().toLowerCase()
   if (!term) return data.value.items
   const subjects = data.value.items.flatMap(week => week.subjects || []).filter(anime =>
-      [anime.name, ...(anime.keywords || [])].some(value => String(value ?? '').toLowerCase().includes(term)))
+      [anime.name, ...(anime.keywords || []), ...(anime.search?.include || [])]
+          .some(value => String(value ?? '').toLowerCase().includes(term)))
   return subjects.length ? [{weekLabel: '搜索结果', subjects}] : []
 })
 const onKeywordChange = () => {

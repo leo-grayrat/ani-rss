@@ -33,6 +33,8 @@ public class AnimeGarden implements Serializable {
         private String name;
         @Schema(description = "关键词列表")
         private List<String> keywords;
+        @Schema(description = "搜索别名")
+        private Search search;
         @Schema(description = "激活时间")
         private Date activedAt;
         @Schema(description = "是否已归档")
@@ -98,6 +100,14 @@ public class AnimeGarden implements Serializable {
         private Publisher publisher;
         @Schema(description = "字幕组")
         private Fansub fansub;
+    }
+
+    @Data
+    @Accessors(chain = true)
+    @Schema(description = "搜索配置")
+    public static class Search implements Serializable {
+        @Schema(description = "包含关键词列表")
+        private List<String> include;
     }
 
     @Data
