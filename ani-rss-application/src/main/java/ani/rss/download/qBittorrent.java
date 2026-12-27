@@ -13,6 +13,7 @@ import ani.rss.enums.TorrentsTagEnum;
 import ani.rss.service.DownloadService;
 import ani.rss.util.basic.HttpReq;
 import ani.rss.util.other.ConfigUtil;
+import ani.rss.util.other.RenameUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Assert;
@@ -317,6 +318,13 @@ public class qBittorrent implements BaseDownload {
 
         List<qBittorrentTorrentsInfo.FileEntity> files = files(torrentsInfo, true);
 
+        long videoCount = files.stream()
+                .filter(f -> FileUtils.isVideoFormat(FileUtil.extName(f.getName())))
+                .count();
+        if (videoCount > 1) {
+            return renameMultiFile(torrentsInfo, ani, files);
+        }
+
         if (!priorityKeywords.isEmpty()) {
             files = files.stream()
                     .sorted(Comparator.comparingInt(file -> {
@@ -410,6 +418,80 @@ public class qBittorrent implements BaseDownload {
 
         log.warn("重命名貌似出现了问题？{}", reName);
         return false;
+    }
+
+    private Boolean renameMultiFile(TorrentsInfo torrentsInfo, Ani ani, List<qBittorrentTorrentsInfo.FileEntity> files) {
+        String hash = torrentsInfo.getHash();
+        Set<Double> skipEpisodes = new HashSet<>(ani.getNotDownload() == null ? List.of() : ani.getNotDownload());
+        String savePath = torrentsInfo.getSavePath();
+        if (StrUtil.isNotBlank(savePath)) {
+            int season = ani.getSeason();
+            for (java.io.File existing : FileUtils.listFileList(savePath)) {
+                if (!FileUtils.isVideoFormat(existing.getName())) {
+                    continue;
+                }
+                String fileName = existing.getName();
+                if (!ReUtil.contains(StringEnum.SEASON_REG, fileName)) {
+                    continue;
+                }
+                String s = ReUtil.get(StringEnum.SEASON_REG, fileName, 1);
+                String ep = ReUtil.get(StringEnum.SEASON_REG, fileName, 2);
+                if (StrUtil.isNotBlank(s) && StrUtil.isNotBlank(ep) && Integer.parseInt(s) == season) {
+                    skipEpisodes.add(Double.parseDouble(ep));
+                }
+            }
+        }
+        Set<String> targetNames = new HashSet<>();
+        for (qBittorrentTorrentsInfo.FileEntity file : files) {
+            String oldPath = file.getName();
+            String ext = FileUtil.extName(oldPath);
+            if (!FileUtils.isVideoFormat(ext) && !FileUtils.isSubtitleFormat(ext)) {
+                setPriorityZero(hash, file);
+                continue;
+            }
+            Item fileItem = new Item().setTitle(oldPath).setSubgroup(ani.getSubgroup());
+            boolean matched = Boolean.TRUE.equals(RenameUtil.rename(ani, fileItem));
+            if (!matched || skipEpisodes.contains(fileItem.getEpisode())) {
+                setPriorityZero(hash, file);
+                continue;
+            }
+            String newPath = fileItem.getReName();
+            if (FileUtils.isSubtitleFormat(ext)) {
+                String lang = FileUtil.extName(FileUtil.mainName(oldPath));
+                if (StrUtil.isNotBlank(lang)) {
+                    newPath += "." + lang;
+                }
+            }
+            newPath += "." + ext;
+            if (targetNames.contains(newPath)) {
+                setPriorityZero(hash, file);
+                continue;
+            }
+            targetNames.add(newPath);
+            if (oldPath.equals(newPath)) {
+                continue;
+            }
+            log.info("多集重命名 {} ==> {}", oldPath, newPath);
+            Boolean ok = postApi("/api/v2/torrents/renameFile")
+                    .form("hash", hash)
+                    .form("oldPath", oldPath)
+                    .form("newPath", newPath)
+                    .thenFunction(HttpResponse::isOk);
+            Assert.isTrue(ok, "重命名失败 {} ==> {}", oldPath, newPath);
+        }
+        Boolean started = start(torrentsInfo);
+        Assert.isTrue(started, "开始多集任务失败 {}", torrentsInfo.getName());
+        return true;
+    }
+
+    private void setPriorityZero(String hash, qBittorrentTorrentsInfo.FileEntity file) {
+        if (file.getPriority() != null && file.getPriority() > 0) {
+            postApi("/api/v2/torrents/filePrio")
+                    .form("hash", hash)
+                    .form("id", file.getIndex())
+                    .form("priority", 0)
+                    .thenFunction(HttpResponse::isOk);
+        }
     }
 
     @Override

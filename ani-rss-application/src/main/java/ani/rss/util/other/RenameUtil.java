@@ -19,6 +19,29 @@ import java.util.*;
 public class RenameUtil {
     private static final Config CONFIG = ConfigUtil.CONFIG;
     public static final String REG_STR = "(.*|\\[.*])(( - |Vol |[Ee][Pp]?)\\d+(\\.5)?( ?\\(\\d+\\))?|【\\d+(\\.5)?】|\\[\\d+(\\.5)?( ?\\(\\d+\\))?( ?[vV]\\d)?( ?END)?( ?完)?( ?FIN)?]|第\\d+(\\.5)?[话話集]( - END)?|^\\[TOC].* \\d+|^六四位元字幕组.*★\\d+(\\.5)?★)";
+    private static final java.util.regex.Pattern RANGE_REG = java.util.regex.Pattern.compile(
+            "(?:\\[(\\d{1,4})\\s*([-~～—–])\\s*(\\d{1,4})(?:[ _]?(?:[vV]\\d+|END|FIN|完|rev|修正合集|修正|合集|全集|全))?\\s*\\]"
+                    + "| - (\\d{1,4})\\s*([-~～—–])\\s*(\\d{1,4})(?=\\s*(?:\\[|\\(|END|FIN|完|修正合集|修正|合集|全集|全|$)))",
+            java.util.regex.Pattern.CASE_INSENSITIVE
+    );
+
+    public static int[] extractRange(String itemTitle) {
+        if (StrUtil.isBlank(itemTitle)) {
+            return null;
+        }
+        String cleaned = itemTitle.replace("\n", " ").replace("\t", " ")
+                .replaceAll("\\[([A-Z]|\\d){8}]$", "").trim();
+        java.util.regex.Matcher m = RANGE_REG.matcher(cleaned);
+        if (!m.find()) {
+            return null;
+        }
+        int start = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(4));
+        int end = Integer.parseInt(m.group(3) != null ? m.group(3) : m.group(6));
+        if (end <= start || end - start > 200 || (start >= 1900 && end <= 2100)) {
+            return null;
+        }
+        return new int[]{start, end};
+    }
 
     public static Boolean rename(Ani ani, Item item) {
         int offset = ani.getOffset();
@@ -46,30 +69,44 @@ public class RenameUtil {
         // 去除结尾的 8 位 Hash
         itemTitle = itemTitle.replaceAll("\\[([A-Z]|\\d){8}]$", "").trim();
 
-        String e;
+        String e = null;
+        int[] range = null;
         // 是否使用自定义剧规则
         if (customEpisode) {
             e = ReUtil.get(customEpisodeStr, itemTitle, customEpisodeGroupIndex);
         } else {
-            e = ReUtil.get(REG_STR, itemTitle, 2);
+            range = extractRange(itemTitle);
+            if (range == null) {
+                e = ReUtil.get(REG_STR, itemTitle, 2);
+            }
         }
 
-        if (StrUtil.isBlank(e)) {
-            return false;
+        double episode;
+        Double episodeEnd = null;
+        if (range != null) {
+            episode = range[0] + offset;
+            episodeEnd = (double) (range[1] + offset);
+        } else {
+            if (StrUtil.isBlank(e)) {
+                return false;
+            }
+            String episodeStrRaw = ReUtil.get("\\d+(\\.5)?", e, 0);
+            if (StrUtil.isBlank(episodeStrRaw)) {
+                return false;
+            }
+            episode = Double.parseDouble(episodeStrRaw) + offset;
         }
 
-        String episodeStr = ReUtil.get("\\d+(\\.5)?", e, 0);
-        if (StrUtil.isBlank(episodeStr)) {
-            return false;
-        }
-
-        double episode = Double.parseDouble(episodeStr) + offset;
-        item.setEpisode(episode);
+        item.setEpisode(episode).setEpisodeEnd(episodeEnd);
 
         String seasonFormat = String.format("%02d", season);
-        String episodeFormat = String.format("%02d", (int) episode);
+        String episodeFormat = episodeEnd != null
+                ? String.format("%02d-E%02d", (int) episode, episodeEnd.intValue())
+                : String.format("%02d", (int) episode);
 
-        episodeStr = String.valueOf((int) episode);
+        String episodeStr = episodeEnd != null
+                ? ((int) episode) + "-" + episodeEnd.intValue()
+                : String.valueOf((int) episode);
 
         // x.5
         boolean is5 = ItemsUtil.is5(episode);

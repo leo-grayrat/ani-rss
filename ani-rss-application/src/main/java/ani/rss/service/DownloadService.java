@@ -95,21 +95,22 @@ public class DownloadService {
                     .trim().toLowerCase();
 
             Double episode = item.getEpisode();
+            int coveredCount = (int) item.coveredEpisodes().stream().filter(ep -> !ItemsUtil.is5(ep)).count();
             // .5 集
-            boolean is5 = ItemsUtil.is5(episode);
+            boolean is5 = ItemsUtil.is5(episode) && coveredCount == 0;
 
             // 已经下载过
             if (torrent.exists()) {
                 log.debug("种子记录已存在 {}", reName);
                 if (master && !is5) {
-                    currentDownloadCount++;
+                    currentDownloadCount += coveredCount;
                 }
                 continue;
             }
 
             if (notDownload.contains(episode)) {
                 if (master && !is5) {
-                    currentDownloadCount++;
+                    currentDownloadCount += coveredCount;
                 }
                 log.debug("已被禁止下载: {}", reName);
                 continue;
@@ -235,7 +236,7 @@ public class DownloadService {
             download(ani, item, savePath, saveTorrent);
 
             if (master && !is5) {
-                currentDownloadCount++;
+                currentDownloadCount += coveredCount;
             }
             count++;
         }

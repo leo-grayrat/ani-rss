@@ -46,6 +46,31 @@ public class Item implements Serializable {
     private Double episode;
 
     /**
+     * 连续区间结束集数（单集为空）
+     */
+    @Nullable
+    @Schema(description = "连续区间结束集数")
+    private Double episodeEnd;
+
+    public java.util.List<Double> coveredEpisodes() {
+        if (episode == null) {
+            return java.util.List.of();
+        }
+        if (episodeEnd != null && episodeEnd > episode) {
+            int start = episode.intValue();
+            int end = episodeEnd.intValue();
+            if (episode == start && episodeEnd == end && end - start <= 200) {
+                java.util.List<Double> list = new java.util.ArrayList<>(end - start + 1);
+                for (int ep = start; ep <= end; ep++) {
+                    list.add((double) ep);
+                }
+                return list;
+            }
+        }
+        return java.util.List.of(episode);
+    }
+
+    /**
      * 大小
      */
     @Schema(description = "大小")
