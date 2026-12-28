@@ -26,7 +26,7 @@
       <div class="content-wrapper">
         <div class="search-section">
           <div class="flex season-selector">
-            <el-input v-model="keyword" clearable placeholder="搜索番剧名称或关键词" aria-label="搜索番剧" @input="onKeywordChange"/>
+            <el-input v-model="keyword" clearable placeholder="请输入搜索标题" prefix-icon="Search" @input="onKeywordChange"/>
             <el-button :disabled="rssList.length < 1" bg icon="Plus" text @click="batchAddition">批量添加</el-button>
           </div>
         </div>
