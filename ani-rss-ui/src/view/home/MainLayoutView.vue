@@ -43,11 +43,24 @@
       </el-menu>
     </aside>
     <main class="app-main">
-      <RouterView v-slot="{ Component }">
-        <KeepAlive>
-          <component :is="Component"/>
-        </KeepAlive>
-      </RouterView>
+      <div v-if="visibleWarnings.length" class="connection-warnings">
+        <el-alert v-for="warning in visibleWarnings" :key="warning" type="warning" show-icon
+                  @close="dismissWarning(warning)">
+          <template #title>
+            <span class="warning-row">
+              <span>{{ warning }}</span>
+              <el-button link type="primary" size="small" @click="router.push('/settings')">前往设置</el-button>
+            </span>
+          </template>
+        </el-alert>
+      </div>
+      <div class="app-route-content">
+        <RouterView v-slot="{ Component }">
+          <KeepAlive>
+            <component :is="Component"/>
+          </KeepAlive>
+        </RouterView>
+      </div>
     </main>
     <!-- 登录后提示默认凭据，允许稍后处理，也可直接进入安全设置。 -->
     <el-dialog v-model="defaultLoginDialogVisible" title="请修改默认登录信息"
@@ -67,7 +80,7 @@
 </template>
 
 <script setup>
-import {onMounted, ref} from "vue";
+import {computed, onMounted, onUnmounted, ref} from "vue";
 import {useLocalStorage} from "@vueuse/core";
 import {RouterView, useRoute, useRouter} from "vue-router";
 import {Collection, Download, House, Setting, Tickets} from "@element-plus/icons-vue";
@@ -104,7 +117,33 @@ const openSecuritySettings = () => {
   router.push({path: '/settings', query: {tab: 'security'}})
 }
 
+const connectionWarnings = ref([])
+const dismissedWarnings = ref(new Set())
+const visibleWarnings = computed(() =>
+    connectionWarnings.value.filter(warning => !dismissedWarnings.value.has(warning))
+)
+const dismissWarning = (warning) => {
+  dismissedWarnings.value = new Set([...dismissedWarnings.value, warning])
+}
+let warningTimer
+let checkingWarnings = false
+const refreshConnectionWarnings = async () => {
+  if (checkingWarnings) return
+  checkingWarnings = true
+  try {
+    const res = await http.connectionWarnings()
+    connectionWarnings.value = res.data || []
+  } catch {
+    // Keep the last known warnings if the diagnostic request itself fails.
+  } finally {
+    checkingWarnings = false
+  }
+}
+onUnmounted(() => clearInterval(warningTimer))
+
 onMounted(() => {
+  refreshConnectionWarnings()
+  warningTimer = setInterval(refreshConnectionWarnings, 60000)
   initLayout()
   checkDefaultLogin()
 })
@@ -169,7 +208,29 @@ onMounted(() => {
   background-color: var(--el-menu-hover-bg-color);
 }
 
+.connection-warnings {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px 0;
+  flex-shrink: 0;
+}
+
+.warning-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.app-route-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .app-main {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   height: 100%;
