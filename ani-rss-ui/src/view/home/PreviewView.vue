@@ -98,16 +98,16 @@
             </template>
           </el-table-column>
           <el-table-column prop="formatSize" label="大小" width="120"/>
-          <el-table-column v-if="showSwarmCounts" label="做种人数" min-width="100" prop="seeders" sortable
+          <el-table-column v-if="showSwarmCounts" label="做种" min-width="90" prop="seeders" sortable
                            :sort-method="compareSeeders">
             <template #default="{row}">
-              <el-tooltip content="源站 / Tracker 统计" placement="top">
-                <span>{{ row.seeders ?? '未知' }}</span>
-              </el-tooltip>
+              <el-text size="small">{{ row.seeders ?? '-' }}</el-text>
             </template>
           </el-table-column>
-          <el-table-column v-if="showSwarmCounts" label="下载人数" min-width="100" prop="leechers">
-            <template #default="{row}">{{ row.leechers ?? '未知' }}</template>
+          <el-table-column v-if="showSwarmCounts" label="下载" min-width="90" prop="leechers">
+            <template #default="{row}">
+              <el-text size="small">{{ row.leechers ?? '-' }}</el-text>
+            </template>
           </el-table-column>
           <el-table-column label="种子" width="150">
             <template #default="{row}">

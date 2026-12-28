@@ -111,7 +111,7 @@
                                         {{ ti['formatSize'] }}
                                         {{ ti['createdAt'] }}
                                         <span v-if="swarmMap[extractInfoHash(ti)]" style="margin-left: 8px;">
-                                          做种 {{ swarmMap[extractInfoHash(ti)].seeders }} · 下载 {{ swarmMap[extractInfoHash(ti)].leechers }}
+                                          做种 {{ swarmMap[extractInfoHash(ti)].seeders }} 下载 {{ swarmMap[extractInfoHash(ti)].leechers }}
                                         </span>
                                       </p>
                                       <div>
