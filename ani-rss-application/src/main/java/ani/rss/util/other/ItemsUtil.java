@@ -105,6 +105,8 @@ public class ItemsUtil {
             String infoHash = "";
 
             String formatSize = "0MiB";
+            Integer seeders = null;
+            Integer leechers = null;
 
             DateTime pubDate = null;
 
@@ -141,6 +143,12 @@ public class ItemsUtil {
 
                 if ("nyaa:infoHash".equals(itemChildNodeName)) {
                     infoHash = itemChild.getTextContent();
+                }
+                if ("nyaa:seeders".equals(itemChildNodeName)) {
+                    seeders = parseSwarmCount(itemChild.getTextContent());
+                }
+                if ("nyaa:leechers".equals(itemChildNodeName)) {
+                    leechers = parseSwarmCount(itemChild.getTextContent());
                 }
                 if (itemChildNodeName.equals("nyaa:size")) {
                     formatSize = itemChild.getTextContent();
@@ -218,6 +226,8 @@ public class ItemsUtil {
                     .setTorrent(torrent)
                     .setInfoHash(infoHash)
                     .setFormatSize(formatSize)
+                    .setSeeders(seeders)
+                    .setLeechers(leechers)
                     .setPubDate(pubDate);
 
             Function<String, String> map = s -> {
@@ -517,4 +527,15 @@ public class ItemsUtil {
         return episode.intValue() != episode;
     }
 
+    static Integer parseSwarmCount(String text) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            int count = Integer.parseInt(text.trim());
+            return count >= 0 ? count : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
 }

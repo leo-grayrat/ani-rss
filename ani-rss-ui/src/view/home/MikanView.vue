@@ -110,6 +110,9 @@
                                       <p>
                                         {{ ti['formatSize'] }}
                                         {{ ti['createdAt'] }}
+                                        <span v-if="swarmMap[extractInfoHash(ti)]" style="margin-left: 8px;">
+                                          做种 {{ swarmMap[extractInfoHash(ti)].seeders }} 下载 {{ swarmMap[extractInfoHash(ti)].leechers }}
+                                        </span>
                                       </p>
                                       <div>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet'])"/>
@@ -142,6 +145,7 @@ import {DocumentCopy, Download as DownloadIcon} from "@element-plus/icons-vue";
 import {proxyImage} from "@/js/global.js";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
+import {extractInfoHash} from "@/js/swarmSort.js";
 
 // 回填模式由编辑订阅和备用 RSS 场景显式启用，默认保持新增订阅流程。
 const props = defineProps({
@@ -256,6 +260,15 @@ let change = (v) => {
 
 let selectName = ref('')
 let groups = ref({})
+const swarmMap = ref({})
+
+const fetchSwarm = list => {
+  const hashes = [...new Set((list || []).flatMap(g => g.items || []).map(extractInfoHash).filter(Boolean))]
+  if (!hashes.length) return
+  http.trackerScrape(hashes).then(res => {
+    swarmMap.value = {...swarmMap.value, ...(res.data || {})}
+  }).catch(() => {})
+}
 
 let collapseChange = (v) => {
   if (!v) {
@@ -269,6 +282,7 @@ let collapseChange = (v) => {
   http.mikanGroup(v)
       .then(res => {
         groups.value[v] = res.data
+        fetchSwarm(res.data)
       })
       .finally(() => {
         groupLoading.value = false

@@ -185,6 +185,8 @@ export let testProxy = (url, config) => api.post(`api/testProxy?url=${url}`, con
  */
 export let torrentsInfos = () => api.post('api/torrentsInfos')
 
+export const trackerScrape = (hashes) => api.post('api/trackerScrape', hashes, {silent: true})
+
 /**
  * 订单号校验
  * @param config 设置

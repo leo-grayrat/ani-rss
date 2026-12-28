@@ -98,6 +98,17 @@
             </template>
           </el-table-column>
           <el-table-column prop="formatSize" label="大小" width="120"/>
+          <el-table-column v-if="showSwarmCounts" label="做种" min-width="90" prop="seeders" sortable
+                           :sort-method="compareSeeders">
+            <template #default="{row}">
+              <el-text size="small">{{ row.seeders ?? '-' }}</el-text>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="showSwarmCounts" label="下载" min-width="90" prop="leechers">
+            <template #default="{row}">
+              <el-text size="small">{{ row.leechers ?? '-' }}</el-text>
+            </template>
+          </el-table-column>
           <el-table-column label="种子" width="150">
             <template #default="{row}">
               <el-button bg size="small" text @click="copyTorrent(row.torrent)">复制</el-button>
@@ -127,6 +138,7 @@ import {computed, ref} from "vue";
 import {ElMessage, ElMessageBox} from "element-plus";
 import PopconfirmView from "@/view/custom/PopconfirmView.vue";
 import * as http from "@/js/http.js";
+import {compareSeeders, extractInfoHash, hasSwarmCounts} from "@/js/swarmSort.js";
 
 const props = defineProps({
   ani: {
@@ -168,6 +180,7 @@ let loadVersion = 0
 const activeFilter = computed(() =>
     filters.find(filter => filter.label === selectedFilter.value) ?? filters[0]
 )
+const showSwarmCounts = computed(() => hasSwarmCounts(previewData.value.items))
 const visibleItems = computed(() => previewData.value.items.filter(activeFilter.value.predicate))
 const selectedDownloadedItems = computed(() => selectedItems.value.filter(item => item.hasDownloaded))
 const notDownloadEpisodes = computed(() => new Set(props.ani.notDownload ?? []))
@@ -238,11 +251,29 @@ const loadPreview = async () => {
       return
     }
     const data = res.data ?? {}
+    const items = data.items ?? []
     previewData.value = {
       ...createEmptyPreview(),
       ...data,
-      items: data.items ?? [],
+      items,
       omitList: data.omitList ?? []
+    }
+    const missingHashes = [...new Set(
+        items.filter(it => it.seeders == null && it.leechers == null)
+            .map(extractInfoHash)
+            .filter(Boolean)
+    )]
+    if (missingHashes.length) {
+      http.trackerScrape(missingHashes).then(scrapeRes => {
+        if (currentVersion !== loadVersion) return
+        const counts = scrapeRes.data || {}
+        previewData.value.items = previewData.value.items.map(it => {
+          const hit = counts[extractInfoHash(it)]
+          return hit && it.seeders == null && it.leechers == null
+              ? {...it, seeders: hit.seeders, leechers: hit.leechers}
+              : it
+        })
+      }).catch(() => {})
     }
   } finally {
     if (currentVersion === loadVersion) {
