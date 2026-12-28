@@ -99,7 +99,7 @@
                                         {{ ti['createdAt'] }}
                                       </p>
                                       <div>
-                                        <el-button v-if="!props.fillMode" bg size="small" text @click="importCollection(group, ti)">合集下载</el-button>
+                                        <el-button v-if="!props.fillMode" :icon="Collection" bg text @click="importCollection(group, ti)">合集</el-button>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet']  )"/>
                                       </div>
                                     </div>
@@ -125,7 +125,7 @@
 <script setup>
 import {ref} from "vue";
 import {ElMessage, ElText} from "element-plus";
-import {DocumentCopy} from "@element-plus/icons-vue";
+import {Collection, DocumentCopy} from "@element-plus/icons-vue";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
 

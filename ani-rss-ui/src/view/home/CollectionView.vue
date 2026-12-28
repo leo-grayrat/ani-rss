@@ -11,9 +11,9 @@
           <div class="step-strip">
             <div class="step active"><b>1</b><span>选择番剧</span></div>
             <div class="step-line"></div>
-            <div class="step" :class="{active: data.filename}"><b>2</b><span>上传种子</span></div>
+            <div class="step" :class="{active: hasSource}"><b>2</b><span>选择种子</span></div>
             <div class="step-line"></div>
-            <div class="step" :class="{active: data.filename}"><b>3</b><span>预览并开始</span></div>
+            <div class="step" :class="{active: hasSource}"><b>3</b><span>开始下载</span></div>
           </div>
           <el-form @submit.prevent label-width="auto">
             <div class="form-section">
@@ -160,13 +160,13 @@
               </div>
               <div class="form-section upload-section">
                 <div class="section-heading">
-                  <div><span class="section-kicker">种子来源</span>
+                  <div><span class="section-kicker">种子文件</span>
                     <h3>上传种子或填入链接</h3></div>
-                  <span class="section-hint">支持 .torrent / 磁力链接</span>
+                  <span class="section-hint">.torrent / magnet</span>
                 </div>
                 <el-form-item label="链接" class="form-item-wide">
                   <el-input v-model="data.torrentUrl" clearable
-                            placeholder=".torrent 或磁力链接"/>
+                            placeholder="粘贴链接"/>
                 </el-form-item>
                 <el-form-item label="文件" class="form-item-wide">
                   <div v-if="data.filename" class="uploaded-file">
@@ -194,9 +194,8 @@
       </el-scrollbar>
     </div>
     <div class="dialog-footer">
-      <span v-if="!hasSource" class="footer-hint">请上传种子或填入链接</span>
-      <span v-else-if="data.filename" class="footer-hint">可预览或开始下载</span>
-      <span v-else class="footer-hint">添加后自动重命名</span>
+      <span v-if="!hasSource" class="footer-hint">上传种子或填入链接后可开始下载</span>
+      <span v-else class="footer-hint">已准备好，可开始下载</span>
       <div class="footer-actions">
         <el-button :disabled="!canPreview" plain
                    icon="Grid"
