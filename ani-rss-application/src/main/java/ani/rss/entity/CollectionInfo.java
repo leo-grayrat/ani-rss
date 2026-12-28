@@ -20,6 +20,12 @@ public class CollectionInfo implements Serializable {
     private String torrent;
 
     /**
+     * 种子链接或磁力链接
+     */
+    @Schema(description = "种子链接或磁力链接")
+    private String torrentUrl;
+
+    /**
      * 订阅
      */
     @Schema(description = "订阅")

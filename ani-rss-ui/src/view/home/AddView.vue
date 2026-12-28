@@ -1,9 +1,9 @@
 <template>
   <BatchAdditionView ref="batchAdditionRef" v-model="batchAdditionDialogVisible" :items="[]" type="other"
                      @done="batchDone"/>
-  <AnimeGardenView ref="animeGardenRef"/>
-  <AniBTView ref="aniBTRef"/>
-  <MikanView ref="mikanRef"/>
+  <AnimeGardenView ref="animeGardenRef" @collection="payload => emit('collection', payload)"/>
+  <AniBTView ref="aniBTRef" @collection="payload => emit('collection', payload)"/>
+  <MikanView ref="mikanRef" @collection="payload => emit('collection', payload)"/>
   <BgmView ref="bgmRef" @callback="bgmCallback"/>
   <el-dialog v-model="dialogVisible" class="add-subscription-dialog" center title="添加订阅"
              :close-on-click-modal="!rssButtonLoading"
@@ -128,6 +128,7 @@ import mikanIcon from "@/icon/icon-Mikan.png";
 import aniBTIcon from "@/icon/icon-AniBT.png";
 import animeGardenIcon from "@/icon/icon-AnimeGarden.png";
 
+const emit = defineEmits(['collection'])
 const aniBTRef = ref()
 const mikanRef = ref()
 const animeGardenRef = ref()

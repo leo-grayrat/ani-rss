@@ -1,27 +1,28 @@
 package ani.rss.service;
 
+import ani.rss.cache.PersistCacheUtils;
 import ani.rss.commons.FileUtils;
+import ani.rss.commons.GsonStatic;
 import ani.rss.download.qBittorrent;
 import ani.rss.entity.Ani;
 import ani.rss.entity.CollectionInfo;
 import ani.rss.entity.Config;
 import ani.rss.entity.Item;
-import ani.rss.entity.torrent.TorrentsInfo;
-import ani.rss.entity.torrent.qBittorrentTorrentsInfo;
 import ani.rss.enums.StringEnum;
+import ani.rss.enums.TorrentsTagEnum;
 import ani.rss.util.basic.HttpReq;
 import ani.rss.util.other.*;
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.text.StrFormatter;
-import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.HttpResponse;
+import cn.hutool.http.HttpRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -29,13 +30,49 @@ import java.io.File;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class CollectionService {
 
+    public static final String COLLECTION_TAG = "ANI-RSS合集下载";
     private static final Config CONFIG = ConfigUtil.CONFIG;
+    private static volatile PersistCacheUtils pendingCache;
+
+    private static synchronized PersistCacheUtils pendingCache() {
+        if (pendingCache == null) {
+            File file = new File(ConfigUtil.getConfigDir(), "cache/collection-ani-cache.json");
+            pendingCache = PersistCacheUtils.getInstance(file);
+        }
+        return pendingCache;
+    }
+
+    public static void savePendingAni(String hash, Ani ani) {
+        if (StrUtil.isBlank(hash) || ani == null) {
+            return;
+        }
+        long expire = DateUtil.offsetHour(new Date(), 24).getTime();
+        pendingCache().put(hash.toLowerCase(), GsonStatic.toJson(ani), expire);
+    }
+
+    public static Ani getPendingAni(String hash) {
+        if (StrUtil.isBlank(hash)) {
+            return null;
+        }
+        String json = pendingCache().get(hash.toLowerCase());
+        return StrUtil.isBlank(json) ? null : GsonStatic.fromJson(json, Ani.class);
+    }
+
+    public static void removePendingAni(String hash) {
+        if (StrUtil.isBlank(hash)) {
+            return;
+        }
+        pendingCache().remove(hash.toLowerCase());
+    }
+
+    public static void resetPendingCacheForTest() {
+        pendingCache = null;
+    }
 
     /**
      * 开始下载合集
@@ -43,95 +80,53 @@ public class CollectionService {
      * @param collectionInfo 合集信息
      */
     public void startCollection(CollectionInfo collectionInfo) {
-        String torrent = collectionInfo.getTorrent();
-        File tempFile = FileUtil.createTempFile();
-        Base64.decodeToFile(torrent, tempFile);
-        TorrentMetadata torrentFile;
-        try {
-            torrentFile = TorrentMetadata.from(tempFile);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
         Ani ani = collectionInfo.getAni();
+        Assert.notNull(ani, "番剧信息不能为空");
         String title = ani.getTitle();
-        String subgroup = ani.getSubgroup();
+        String subgroup = StrUtil.blankToDefault(ani.getSubgroup(), "未知字幕组");
         String downloadPath = ani.getCustomDownloadPathTemplate();
 
         String name = StrFormatter.format("[{}] {} 第{}季", subgroup, title, ani.getSeason());
-        download(name, tempFile, downloadPath, List.of("ANI-RSS合集下载", subgroup));
+        List<String> tags = List.of(TorrentsTagEnum.ANI_RSS.getValue(), COLLECTION_TAG, subgroup);
 
-        TorrentsInfo torrentsInfo = new TorrentsInfo()
-                .setHash(torrentFile.getHash());
-
-        List<qBittorrentTorrentsInfo.FileEntity> files = new ArrayList<>();
-        for (int i = 0; i < 5; i++) {
-            ThreadUtil.sleep(500);
+        String torrent = collectionInfo.getTorrent();
+        String torrentUrl = StrUtil.trim(collectionInfo.getTorrentUrl());
+        if (StrUtil.isNotBlank(torrent)) {
+            File tempFile = FileUtil.createTempFile();
             try {
-                files.addAll(qBittorrent.files(torrentsInfo, false));
+                Base64.decodeToFile(torrent, tempFile);
+                savePendingAni(TorrentMetadata.from(tempFile).getHash(), ani);
+                download(name, tempFile, null, downloadPath, tags);
             } catch (Exception e) {
-                log.error(e.getMessage(), e);
+                throw new RuntimeException(e);
+            } finally {
+                FileUtil.del(tempFile);
             }
-            if (!files.isEmpty()) {
-                // 添加下载完成
-                break;
-            }
+            return;
         }
 
-        Map<String, String> reNameMap = preview(collectionInfo)
-                .stream()
-                .map(item -> {
-                    Optional<qBittorrentTorrentsInfo.FileEntity> fileEntity = files.stream()
-                            .filter(f -> new File(f.getName()).getName().equals(new File(item.getTitle()).getName()))
-                            .filter(f -> f.getSize().longValue() == item.getLength())
-                            .findFirst();
-                    if (fileEntity.isEmpty()) {
-                        return null;
-                    }
-                    String oldPath = fileEntity.get().getName();
-                    return item.setTitle(oldPath);
-                })
-                .filter(Objects::nonNull)
-                .collect(Collectors.toMap(
-                        Item::getTitle,
-                        Item::getReName
-                ));
-
-        for (int i = 0; i < 30; i++) {
-            for (qBittorrentTorrentsInfo.FileEntity file : files) {
-                String oldPath = file.getName();
-                String newPath = reNameMap.get(oldPath);
-
-                if (!reNameMap.containsKey(oldPath)) {
-                    if (!reNameMap.containsValue(oldPath) && file.getPriority() > 0) {
-                        qBittorrent.postApi("/api/v2/torrents/filePrio")
-                                .form("hash", torrentFile.getHash())
-                                .form("id", file.getIndex())
-                                .form("priority", 0)
-                                .thenFunction(HttpResponse::isOk);
-                    }
-                    continue;
-                }
-                log.info("重命名 {} ==> {}", oldPath, newPath);
-                qBittorrent.postApi("/api/v2/torrents/renameFile")
-                        .form("hash", torrentFile.getHash())
-                        .form("oldPath", oldPath)
-                        .form("newPath", newPath)
-                        .thenFunction(HttpResponse::isOk);
-            }
-            files.clear();
-            files.addAll(qBittorrent.files(torrentsInfo, false));
-
-            if (CollUtil.containsAll(files.stream()
-                    .map(qBittorrentTorrentsInfo.FileEntity::getName)
-                    .toList(), reNameMap.values())) {
-                // 所有命名已完成
-                break;
-            }
-            // 命名有遗漏 继续
-            ThreadUtil.sleep(1000);
+        Assert.notBlank(torrentUrl, "请上传种子文件或提供种子/磁力链接");
+        if (ReUtil.contains(StringEnum.MAGNET_REG, torrentUrl)) {
+            String hash = ReUtil.get(StringEnum.MAGNET_REG, torrentUrl, 1).toLowerCase();
+            savePendingAni(hash, ani);
+            // 磁力链接先启动拉取元数据，收到元数据后停止，交由 RenameTask 逐文件重命名并启动
+            download(name, null, torrentUrl, downloadPath, tags);
+            return;
         }
 
-        qBittorrent.start(torrentsInfo);
+        File tempFile = FileUtil.createTempFile();
+        try {
+            HttpReq.get(torrentUrl).then(res -> {
+                HttpReq.assertStatus(res);
+                FileUtil.writeFromStream(res.bodyStream(), tempFile, true);
+            });
+            savePendingAni(TorrentMetadata.from(tempFile).getHash(), ani);
+            download(name, tempFile, null, downloadPath, tags);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            FileUtil.del(tempFile);
+        }
     }
 
     /**
@@ -168,6 +163,10 @@ public class CollectionService {
      * @param tags        标签
      */
     public void download(String name, File torrentFile, String savePath, List<String> tags) {
+        download(name, torrentFile, null, savePath, tags);
+    }
+
+    public void download(String name, File torrentFile, String magnetUrl, String savePath, List<String> tags) {
         String download = CONFIG.getDownloadToolType();
         Assert.isTrue("qBittorrent".equals(download), "合集下载暂时只支持 qBittorrent");
 
@@ -184,55 +183,43 @@ public class CollectionService {
 
         String qbContentLayout = CONFIG.getQbContentLayout();
 
-        qBittorrent.postApi("/api/v2/torrents/add")
-                .form("torrents", torrentFile)
+        boolean isMagnet = StrUtil.isNotBlank(magnetUrl);
+        HttpRequest req = qBittorrent.postApi("/api/v2/torrents/add")
                 .form("addToTopOfQueue", false)
                 .form("autoTMM", false)
-                .form("category", "")
+                .form("category", TorrentsTagEnum.ANI_RSS.getValue())
                 .form("contentLayout", qbContentLayout)
                 .form("dlLimit", dlLimit)
                 .form("firstLastPiecePrio", false)
-                .form("paused", true)
-                .form("stopped", true)
+                .form("paused", !isMagnet)
+                .form("stopped", !isMagnet)
                 .form("rename", name)
                 .form("savepath", savePath)
                 .form("sequentialDownload", false)
                 .form("skip_checking", false)
-                .form("stopCondition", "None")
+                .form("stopCondition", isMagnet ? "MetadataReceived" : "None")
                 .form("upLimit", upLimit)
                 .form("useDownloadPath", qbUseDownloadPath)
                 .form("tags", CollUtil.join(tags, ","))
                 .form("ratioLimit", ratioLimit)
                 .form("seedingTimeLimit", seedingTimeLimit)
-                .form("inactiveSeedingTimeLimit", inactiveSeedingTimeLimit)
-                .then(HttpReq::assertStatus);
+                .form("inactiveSeedingTimeLimit", inactiveSeedingTimeLimit);
+        if (isMagnet) {
+            req.form("urls", magnetUrl);
+        } else {
+            req.form("torrents", torrentFile);
+        }
+        req.then(HttpReq::assertStatus);
     }
 
-    /**
-     * 预览
-     *
-     * @param collectionInfo 合集信息
-     * @return 项目列表
-     */
-    public List<Item> preview(CollectionInfo collectionInfo) {
-        String torrent = collectionInfo.getTorrent();
-        File tempFile = FileUtil.createTempFile();
-        Base64.decodeToFile(torrent, tempFile);
-        TorrentMetadata torrentFile;
-        try {
-            torrentFile = TorrentMetadata.from(tempFile);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+    public static boolean matchFile(Ani ani, String name) {
+        if (name.startsWith("_____padding_file_")) {
+            return false;
         }
-
-        Ani ani = collectionInfo.getAni();
-        long[] lengths = torrentFile.getLengths();
-        AtomicInteger index = new AtomicInteger(0);
-
-        List<String> match = ani.getMatch();
-        List<String> exclude = ani.getExclude();
-        Boolean globalExclude = ani.getGlobalExclude();
-        List<String> globalExcludeList = CONFIG.getExclude();
+        List<String> match = ani.getMatch() == null ? List.of() : ani.getMatch();
+        List<String> exclude = ani.getExclude() == null ? List.of() : ani.getExclude();
+        boolean globalExclude = Boolean.TRUE.equals(ani.getGlobalExclude());
+        List<String> globalExcludeList = CONFIG.getExclude() == null ? List.of() : CONFIG.getExclude();
 
         Function<String, String> map = s -> {
             String subgroup = ReUtil.get(StringEnum.SUBGROUP_REG_STR, s, 1);
@@ -245,75 +232,90 @@ public class CollectionService {
             return "";
         };
 
+        // 排除
+        if (!exclude.isEmpty() && exclude.stream().map(map).filter(StrUtil::isNotBlank).anyMatch(s -> ReUtil.contains(s, name))) {
+            return false;
+        }
+        // 匹配
+        if (!match.isEmpty() && match.stream().map(map).filter(StrUtil::isNotBlank).anyMatch(s -> !ReUtil.contains(s, name))) {
+            return false;
+        }
+        // 全局排除
+        if (globalExclude) {
+            return globalExcludeList.stream().map(map).filter(StrUtil::isNotBlank).noneMatch(s -> ReUtil.contains(s, name));
+        }
+        return true;
+    }
+
+    public static Item renameFileItem(Ani ani, String title, long length) {
+        String extName = FileUtil.extName(title);
+        if (!FileUtils.isVideoFormat(extName) && !FileUtils.isSubtitleFormat(extName)) {
+            return null;
+        }
+        Item item = new Item()
+                .setTitle(title)
+                .setLength(length)
+                .setFormatSize(FileUtils.formatSize(length, true))
+                .setSubgroup(ani.getSubgroup());
+
+        if (!Boolean.TRUE.equals(RenameUtil.rename(ani, item))) {
+            return null;
+        }
+        String reName = item.getReName();
+        if (StrUtil.isBlank(reName)) {
+            return null;
+        }
+        if (FileUtils.isSubtitleFormat(extName)) {
+            String lang = FileUtil.extName(FileUtil.mainName(title));
+            if (StrUtil.isNotBlank(lang)) {
+                reName += "." + lang;
+            }
+        }
+        return item.setReName(reName + "." + extName);
+    }
+
+    /**
+     * 预览
+     *
+     * @param collectionInfo 合集信息
+     * @return 项目列表
+     */
+    public List<Item> preview(CollectionInfo collectionInfo) {
+        String torrent = collectionInfo.getTorrent();
+        String torrentUrl = StrUtil.trim(collectionInfo.getTorrentUrl());
+        File tempFile = FileUtil.createTempFile();
+        TorrentMetadata torrentFile;
+        try {
+            if (StrUtil.isNotBlank(torrent)) {
+                Base64.decodeToFile(torrent, tempFile);
+            } else if (StrUtil.isNotBlank(torrentUrl) && !ReUtil.contains(StringEnum.MAGNET_REG, torrentUrl)) {
+                HttpReq.get(torrentUrl).then(res -> {
+                    HttpReq.assertStatus(res);
+                    FileUtil.writeFromStream(res.bodyStream(), tempFile, true);
+                });
+            } else {
+                return List.of();
+            }
+            torrentFile = TorrentMetadata.from(tempFile);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            FileUtil.del(tempFile);
+        }
+
+        Ani ani = collectionInfo.getAni();
+        long[] lengths = torrentFile.getLengths();
+        AtomicInteger index = new AtomicInteger(0);
+
         return Arrays.stream(torrentFile.getFilenames())
                 .map(name -> {
                     name = CharsetUtil.convert(name, "ISO-8859-1", CharsetUtil.UTF_8);
                     name = ReUtil.replaceAll(name, "[\\\\/]$", "");
                     name = name.replace("\\", "/");
-                    Item item = new Item();
-                    return item.setTitle(name)
-                            .setLength(lengths[index.getAndIncrement()]);
+                    return new Item().setTitle(name).setLength(lengths[index.getAndIncrement()]);
                 })
-                .filter(item -> {
-                    String name = item.getTitle();
-
-                    if (name.startsWith("_____padding_file_") && name.contains("BitComet")) {
-                        return false;
-                    }
-
-                    // 排除
-                    if (!exclude.isEmpty()) {
-                        if (exclude.stream().map(map).filter(StrUtil::isNotBlank).anyMatch(s -> ReUtil.contains(s, name))) {
-                            return false;
-                        }
-                    }
-
-                    // 匹配
-                    if (!match.isEmpty()) {
-                        if (match.stream().map(map).filter(StrUtil::isNotBlank).anyMatch(s -> !ReUtil.contains(s, name))) {
-                            return false;
-                        }
-                    }
-
-                    // 全局排除
-                    if (globalExclude) {
-                        return globalExcludeList.stream().map(map).filter(StrUtil::isNotBlank).noneMatch(s -> ReUtil.contains(s, name));
-                    }
-                    return true;
-                })
-                .map(item -> {
-                    long length = item.getLength();
-
-                    String formatSize = FileUtils.formatSize(length, true);
-
-                    item
-                            .setFormatSize(formatSize)
-                            .setSubgroup(ani.getSubgroup());
-
-                    RenameUtil.rename(ani, item);
-
-                    String reName = item.getReName();
-
-                    if (StrUtil.isBlank(reName)) {
-                        return null;
-                    }
-
-                    String title = item.getTitle();
-
-                    String extName = FileUtil.extName(title);
-
-                    if (FileUtils.isSubtitleFormat(extName)) {
-                        String lang = FileUtil.extName(FileUtil.mainName(title));
-                        if (StrUtil.isNotBlank(lang)) {
-                            reName += "." + lang;
-                        }
-                    }
-
-                    reName = reName + "." + extName;
-
-                    return item.setReName(reName)
-                            .setLength(length);
-                })
+                .filter(item -> matchFile(ani, item.getTitle()))
+                .map(item -> renameFileItem(ani, item.getTitle(), item.getLength()))
                 .filter(Objects::nonNull)
                 .toList();
     }

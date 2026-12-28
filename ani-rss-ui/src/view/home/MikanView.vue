@@ -112,6 +112,7 @@
                                         {{ ti['createdAt'] }}
                                       </p>
                                       <div>
+                                        <el-button v-if="!props.fillMode" :icon="Collection" bg text @click="importCollection(group, ti)">合集</el-button>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet'])"/>
                                         <el-button :icon="DownloadIcon" bg text @click="openUrl(ti['torrent'])"/>
                                       </div>
@@ -138,10 +139,18 @@
 <script setup>
 import {ref} from "vue";
 import {ElMessage, ElText} from "element-plus";
-import {DocumentCopy, Download as DownloadIcon} from "@element-plus/icons-vue";
+import {Collection, DocumentCopy, Download as DownloadIcon} from "@element-plus/icons-vue";
 import {proxyImage} from "@/js/global.js";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
+
+const importCollection = (group, ti) => {
+  emit('collection', {
+    bgmUrl: group.bgmUrl,
+    subgroup: group.label,
+    torrentUrl: ti.torrent || ti.magnet
+  })
+}
 
 // 回填模式由编辑订阅和备用 RSS 场景显式启用，默认保持新增订阅流程。
 const props = defineProps({
@@ -350,7 +359,7 @@ let open = url => {
 
 defineExpose({show})
 
-let emit = defineEmits(['callback'])
+let emit = defineEmits(['callback', 'collection'])
 
 
 let batchAdditionNum = ref(0)

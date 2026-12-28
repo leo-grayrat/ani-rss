@@ -11,9 +11,9 @@
           <div class="step-strip">
             <div class="step active"><b>1</b><span>选择番剧</span></div>
             <div class="step-line"></div>
-            <div class="step" :class="{active: data.filename}"><b>2</b><span>上传种子</span></div>
+            <div class="step" :class="{active: hasSource}"><b>2</b><span>选择种子</span></div>
             <div class="step-line"></div>
-            <div class="step" :class="{active: data.filename}"><b>3</b><span>预览并开始</span></div>
+            <div class="step" :class="{active: hasSource}"><b>3</b><span>开始下载</span></div>
           </div>
           <el-form @submit.prevent label-width="auto">
             <div class="form-section">
@@ -35,13 +35,16 @@
                     <el-button :disabled="rssButtonLoading" icon="Search" type="primary"
                                @click="bgmRef?.show(data.ani.title)"/>
                   </div>
+                  <div v-if="!data.show" class="change-title-button">
+                    <el-button link type="primary" @click="enableManual">手动填写</el-button>
+                  </div>
                   <div v-if="data.show" class="change-title-button">
                     <el-button :loading="getBgmNameLoading"
                                bg
                                icon="DocumentAdd" text @click="getBgmName">
                       使用Bangumi
                     </el-button>
-                    <el-button :disabled="data.ani.title === data.ani.themoviedbName || !data.ani.themoviedbName.length"
+                    <el-button :disabled="data.ani.title === data.ani.themoviedbName || !data.ani.themoviedbName?.length"
                                bg
                                icon="DocumentAdd"
                                text
@@ -158,9 +161,13 @@
               <div class="form-section upload-section">
                 <div class="section-heading">
                   <div><span class="section-kicker">种子文件</span>
-                    <h3>上传合集 Torrent</h3></div>
-                  <span class="section-hint">仅支持 .torrent</span>
+                    <h3>上传种子或填入链接</h3></div>
+                  <span class="section-hint">.torrent / magnet</span>
                 </div>
+                <el-form-item label="链接" class="form-item-wide">
+                  <el-input v-model="data.torrentUrl" clearable
+                            placeholder="粘贴链接"/>
+                </el-form-item>
                 <el-form-item label="文件" class="form-item-wide">
                   <div v-if="data.filename" class="uploaded-file">
                     <el-icon>
@@ -187,15 +194,15 @@
       </el-scrollbar>
     </div>
     <div class="dialog-footer">
-      <span v-if="!data.filename" class="footer-hint">上传种子后可预览内容</span>
+      <span v-if="!hasSource" class="footer-hint">上传种子或填入链接后可开始下载</span>
       <span v-else class="footer-hint">已准备好，可开始下载</span>
       <div class="footer-actions">
-        <el-button :disabled="!data.filename" plain
+        <el-button :disabled="!canPreview" plain
                    icon="Grid"
                    @click="collectionPreviewRef?.show">
           预览
         </el-button>
-        <el-button :disabled="!data.filename"
+        <el-button :disabled="!hasSource"
                    :loading="startLoading"
                    icon="Download"
                    type="primary" @click="start">
@@ -207,7 +214,7 @@
 </template>
 
 <script setup>
-import {ref} from "vue";
+import {computed, ref} from "vue";
 import {ElMessage, ElMessageBox} from "element-plus";
 import {DocumentChecked} from "@element-plus/icons-vue";
 import BgmView from "./BgmView.vue";
@@ -304,18 +311,49 @@ let uploadCallback = (res, file) => {
 let data = ref({
   filename: '',
   torrent: '',
+  torrentUrl: '',
   ani: aniData,
   show: false,
 })
 
+const hasSource = computed(() => Boolean(data.value.filename || data.value.torrentUrl.trim()))
+const canPreview = computed(() => Boolean(data.value.filename || (data.value.torrentUrl.trim() && !data.value.torrentUrl.trim().startsWith('magnet:'))))
+
 let dialogVisible = ref(false)
 
-let show = () => {
+let enableManual = () => {
+  data.value.ani.subgroup = data.value.ani.subgroup || '未知字幕组'
+  data.value.ani.season = data.value.ani.season || 1
+  data.value.ani.customEpisode = true
+  data.value.ani.match = []
+  data.value.ani.exclude = ['^(SPs?|CDs|Scans|PV|menu)/', 'Fonts|NCED|NCOP|迷你动画']
+  data.value.show = true
+}
+
+let show = (preset = null) => {
   data.value.show = false
+  data.value.ani = JSON.parse(JSON.stringify(aniData))
   data.value.ani.title = ''
   data.value.torrent = ''
+  data.value.torrentUrl = preset?.torrentUrl || ''
   data.value.filename = ''
   dialogVisible.value = true
+  const bgmId = preset?.bgmId || (preset?.bgmUrl?.match(/subject\/(\d+)/)?.[1] ?? '')
+  if (bgmId) {
+    loading.value = true
+    http.getAniBySubjectId(bgmId)
+        .then(res => {
+          data.value.ani = res.data
+          data.value.ani.subgroup = preset?.subgroup || '未知字幕组'
+          data.value.ani.customEpisode = true
+          data.value.ani.match = []
+          data.value.ani.exclude = ['^(SPs?|CDs|Scans|PV|menu)/', 'Fonts|NCED|NCOP|迷你动画']
+          data.value.show = true
+        })
+        .finally(() => {
+          loading.value = false
+        })
+  }
 }
 
 let getBgmNameLoading = ref(false)

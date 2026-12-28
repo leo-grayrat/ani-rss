@@ -116,6 +116,7 @@
                                         {{ formatDate(ti['publishedAt']) }}
                                       </p>
                                       <div>
+                                        <el-button v-if="!props.fillMode" :icon="Collection" bg text @click="importCollection(group, ti)">合集</el-button>
                                         <el-button :icon="DocumentCopy" bg text @click="copy(ti['magnet']  )"/>
                                       </div>
                                     </div>
@@ -141,9 +142,17 @@
 <script setup>
 import {ref} from "vue";
 import {ElMessage, ElText} from "element-plus";
-import {DocumentCopy} from "@element-plus/icons-vue";
+import {Collection, DocumentCopy} from "@element-plus/icons-vue";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
+
+const importCollection = (group, ti) => {
+  emit('collection', {
+    bgmId: group.bgmId,
+    subgroup: group.name,
+    torrentUrl: ti.releaseId ? `https://anibt.net/api/torrent/${ti.releaseId}.torrent` : ti.magnet
+  })
+}
 import {formatDate, fromNow} from "@/js/format.js";
 import {proxyImage} from "@/js/global.js";
 
@@ -305,7 +314,7 @@ let open = url => {
 
 defineExpose({show})
 
-let emit = defineEmits(['callback'])
+let emit = defineEmits(['callback', 'collection'])
 
 let batchAdditionNum = ref(0)
 let batchAdditionDialogVisible = ref(false)
