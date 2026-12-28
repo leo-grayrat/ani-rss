@@ -26,12 +26,14 @@
       <div class="content-wrapper">
         <div class="search-section">
           <div class="flex season-selector">
+            <el-input v-model="keyword" clearable placeholder="请输入搜索标题" prefix-icon="Search" @input="onKeywordChange"/>
             <el-button :disabled="rssList.length < 1" bg icon="Plus" text @click="batchAddition">批量添加</el-button>
           </div>
         </div>
         <div v-loading="loading" class="scroll-container">
-          <el-tabs v-model="activeName" class="week-tabs">
-            <el-tab-pane v-for="item in data.items" :key="item.weekLabel"
+          <el-empty v-if="!loading && !visibleWeeks.length" description="没有匹配的番剧"/>
+          <el-tabs v-else v-model="activeName" class="week-tabs">
+            <el-tab-pane v-for="item in visibleWeeks" :key="item.weekLabel"
                          :label="item.weekLabel" :name="item.weekLabel" lazy>
               <el-scrollbar class="week-pane-scrollbar">
                 <div class="collapse-content">
@@ -122,13 +124,14 @@
 </template>
 
 <script setup>
-import {ref} from "vue";
+import {computed, ref} from "vue";
 import {ElMessage, ElText} from "element-plus";
 import {DocumentCopy} from "@element-plus/icons-vue";
 import * as http from "@/js/http.js";
 import BatchAdditionView from './BatchAdditionView.vue'
 import {proxyImage} from "@/js/global.js";
 import {fromNow} from "@/js/format.js";
+import {filterAnimeGardenWeeks} from "@/js/animeGardenFilter.js";
 
 // 回填模式由编辑订阅和备用 RSS 场景显式启用，默认保持新增订阅流程。
 const props = defineProps({
@@ -147,7 +150,14 @@ let data = ref({
   'items': []
 })
 
+const keyword = ref('')
+const visibleWeeks = computed(() => filterAnimeGardenWeeks(data.value.items, keyword.value))
+const onKeywordChange = () => {
+  activeName.value = visibleWeeks.value[0]?.weekLabel || ''
+}
+
 let show = (bgmUrl = '') => {
+  keyword.value = ''
   dialogVisible.value = true
   data.value = {
     'items': []
@@ -169,7 +179,7 @@ let list = async (bgmUrl = '') => {
 
         data.value.items = items
         if (items.length) {
-          activeName.value = items[0].weekLabel
+          activeName.value = visibleWeeks.value[0]?.weekLabel || ''
         }
       })
       .finally(() => {
