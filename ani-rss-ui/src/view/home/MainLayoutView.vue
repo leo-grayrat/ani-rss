@@ -43,8 +43,16 @@
       </el-menu>
     </aside>
     <main class="app-main">
-      <div v-if="connectionWarnings.length" class="connection-warnings">
-        <el-alert v-for="warning in connectionWarnings" :key="warning" :title="warning" type="warning" show-icon :closable="false"/>
+      <div v-if="visibleWarnings.length" class="connection-warnings">
+        <el-alert v-for="warning in visibleWarnings" :key="warning" type="warning" show-icon
+                  @close="dismissWarning(warning)">
+          <template #title>
+            <span class="warning-row">
+              <span>{{ warning }}</span>
+              <el-button link type="primary" size="small" @click="router.push('/settings')">前往设置</el-button>
+            </span>
+          </template>
+        </el-alert>
       </div>
       <div class="app-route-content">
         <RouterView v-slot="{ Component }">
@@ -72,7 +80,7 @@
 </template>
 
 <script setup>
-import {onMounted, onUnmounted, ref} from "vue";
+import {computed, onMounted, onUnmounted, ref} from "vue";
 import {useLocalStorage} from "@vueuse/core";
 import {RouterView, useRoute, useRouter} from "vue-router";
 import {Collection, Download, House, Setting, Tickets} from "@element-plus/icons-vue";
@@ -110,6 +118,13 @@ const openSecuritySettings = () => {
 }
 
 const connectionWarnings = ref([])
+const dismissedWarnings = ref(new Set())
+const visibleWarnings = computed(() =>
+    connectionWarnings.value.filter(warning => !dismissedWarnings.value.has(warning))
+)
+const dismissWarning = (warning) => {
+  dismissedWarnings.value = new Set([...dismissedWarnings.value, warning])
+}
 let warningTimer
 let checkingWarnings = false
 const refreshConnectionWarnings = async () => {
@@ -198,6 +213,13 @@ onMounted(() => {
   gap: 4px;
   padding: 8px 12px 0;
   flex-shrink: 0;
+}
+
+.warning-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .app-route-content {

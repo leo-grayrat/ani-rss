@@ -79,11 +79,11 @@ public class ConnectionDiagnostics {
         } catch (IOException ignored) {
             // A TCP failure alone does not prove Windows reserved the port.
         }
-        String message = service + " (" + address + ") 连接失败";
+        String message = service + " " + address + " 连接失败";
         boolean ipv6 = host.contains(":");
         if (containsPort(ipv6 ? ipv6Ranges : ipv4Ranges, port)
                 || ("localhost".equalsIgnoreCase(host) && containsPort(ipv6Ranges, port))) {
-            message += "（端口在 Windows TCP 保留范围内，请检查服务或更换端口）";
+            message += "，端口被 Windows 保留";
         }
         warnings.add(message);
     }
